@@ -30,9 +30,23 @@ class KioskStore:
         return cls(menu_items=DEFAULT_MENU)
 
     def list_menu(self, only_available: bool = True) -> list[MenuItem]:
+        """메뉴 목록을 ID 순서로 정렬해 반환합니다.
+    
+        기본적으로 판매 가능한 메뉴만 반환하며, `only_available`을 False로 지정하면
+        품절되거나 비활성화된 메뉴까지 모두 포함해 반환합니다.
+    
+        Args:
+            only_available: 판매 가능한 메뉴만 조회할지 여부입니다.
+    
+        Returns:
+            ID 기준으로 정렬된 MenuItem 목록입니다.
+        """
         items: Iterable[MenuItem] = self._menu.values()
+    
+        # 기본 조회에서는 주문 가능한 메뉴만 보여줍니다.
         if only_available:
             items = [item for item in items if item.is_available]
+    
         return sorted(items, key=lambda item: item.id)
 
     def get_menu_item(self, menu_item_id: int) -> MenuItem | None:
