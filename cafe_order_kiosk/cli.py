@@ -209,6 +209,7 @@ def handle_pay(store: KioskStore, state: CLIState, args: list[str]) -> None:
         return
 
     print(f"주문 #{order.id} 결제 완료 ({method}).")
+    print_receipt(order)
 
 
 def print_order(order) -> None:
@@ -227,6 +228,23 @@ def print_order(order) -> None:
         )
     print(f"합계: {format_money(order.total)}")
 
+def print_receipt(order) -> None:
+    print("\n===== 영수증 =====")
+    print(f"주문번호: #{order.id}")
+
+    for item in order.items:
+        print(
+            f"{item.name} x{item.quantity}"
+            f" - {format_money(item.line_total)}"
+        )
+
+    print("------------------")
+    print(f"총액: {format_money(order.total)}")
+
+    if order.payment:
+        print(f"결제수단: {order.payment.method}")
+
+    print("==================")
 
 def parse_int_arg(args: list[str], name: str) -> int | None:
     if not args:
