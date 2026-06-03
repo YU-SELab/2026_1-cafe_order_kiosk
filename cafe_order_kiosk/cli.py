@@ -113,18 +113,18 @@ def handle_order(store: KioskStore, state: CLIState, args: list[str]) -> None:
         from cafe_order_kiosk.models import Size
         size = Size.Medium
         remaining = tail[2:]
-        if remaining[0].lower() in {"small","meduium","large"}:
+        if remaining and remaining[0].lower() in {"small","medium","large"}:
             size = Size(remaining[0].lower())
             remaining = remaining[1:]
 
-        options_text = " ".join(tail[2:]).strip()
+        options_text = " ".join(remaining).strip()
         options = (
             [option.strip() for option in options_text.split(",") if option.strip()]
             if options_text
             else []
         )
         try:
-            store.add_item(state.current_order_id, menu_id, quantity, options)
+            store.add_item(state.current_order_id, menu_id, quantity, options,size)
         except ValueError as exc:
             print(str(exc))
             return
@@ -230,7 +230,7 @@ def print_order(order) -> None:
         options = f" [{', '.join(item.options)}]" if item.options else ""
         size = f" ({item.size.value})" if item.size else "" 
         print(
-            f"  {idx}. {item.name}{options} x{item.quantity}"
+            f"  {idx}. {item.name}{size}{options} x{item.quantity}"
             f" - {format_money(item.line_total)}"
         )
     print(f"합계: {format_money(order.total)}")
