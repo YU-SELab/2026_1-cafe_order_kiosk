@@ -43,6 +43,8 @@ def run_cli() -> int:
             handle_order(store, state, args)
         elif command in {"주문목록", "orders"}:
             handle_orders(store, args)
+        elif command in {"쿠폰", "coupon"}:
+            handle_coupon(store, state, args)
         elif command in {"결제", "pay"}:
             handle_pay(store, state, args)
         else:
@@ -61,6 +63,7 @@ def print_help() -> None:
     print("\t주문 조회")
     print("\t주문 취소")
     print("\t주문목록 목록 [진행중|결제완료|취소]")
+    print("\t쿠폰 뽑기")
     print("\t결제 <방법> [금액]")
     print("\t도움말")
     print("\t종료")
@@ -180,6 +183,27 @@ def handle_orders(store: KioskStore, args: list[str]) -> None:
         )
 
 
+def handle_coupon(store: KioskStore, state: CLIState, args: list[str]) -> None:
+    if not args or args[0] not in {"뽑기", "draw"}:
+        print("사용법: 쿠폰 뽑기")
+        return
+    if state.current_order_id is None:
+        print("선택된 주문이 없습니다. 먼저 '주문 생성'을 사용하세요.")
+        return
+
+    try:
+        coupon = store.draw_coupon(state.current_order_id)
+    except ValueError as exc:
+        print(str(exc))
+        return
+
+    print("두근두근...")
+    if coupon is None:
+        print("꽝입니다.")
+    else:
+        print(f"당첨! [{coupon.name}] 쿠폰입니다.")
+
+
 def handle_pay(store: KioskStore, state: CLIState, args: list[str]) -> None:
     if state.current_order_id is None:
         print("선택된 주문이 없습니다. 먼저 '주문 생성'을 사용하세요.")
@@ -225,6 +249,9 @@ def print_order(order) -> None:
             f"  {idx}. {item.name}{options} x{item.quantity}"
             f" - {format_money(item.line_total)}"
         )
+    if order.coupon is not None:
+        print(f"소계: {format_money(order.subtotal)}")
+        print(f"할인: -{format_money(order.discount)} ({order.coupon.name})")
     print(f"합계: {format_money(order.total)}")
 
 

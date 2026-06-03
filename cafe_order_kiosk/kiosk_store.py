@@ -1,8 +1,9 @@
 from __future__ import annotations
 
+import random
 from collections.abc import Iterable
 
-from cafe_order_kiosk.models import MenuItem, Order, OrderItem, OrderStatus, Payment
+from cafe_order_kiosk.models import Coupon, MenuItem, Order, OrderItem, OrderStatus, Payment
 from cafe_order_kiosk.utils import utc_now
 
 DEFAULT_MENU: tuple[MenuItem, ...] = (
@@ -18,16 +19,30 @@ DEFAULT_MENU: tuple[MenuItem, ...] = (
     MenuItem(id=10, name="Cheesecake", price=5200, category="dessert"),
 )
 
+# 오늘의 쿠폰 뽑기 풀: (확률 가중치, 쿠폰). 꽝은 None으로 표현함.
+COUPON_POOL: tuple[tuple[int, Coupon | None], ...] = (
+    (40, None),
+    (30, Coupon(name="10% 할인", discount_rate=10)),
+    (15, Coupon(name="20% 할인", discount_rate=20)),
+    (10, Coupon(name="30% 할인", discount_rate=30)),
+    (5, Coupon(name="50% 할인", discount_rate=50)),
+)
+
 
 class KioskStore:
-    def __init__(self, menu_items: Iterable[MenuItem] | None = None) -> None:
+    def __init__(
+        self,
+        menu_items: Iterable[MenuItem] | None = None,
+        rng: random.Random | None = None,
+    ) -> None:
         self._menu: dict[int, MenuItem] = {item.id: item for item in (menu_items or [])}
         self._orders: dict[int, Order] = {}
         self._next_order_id = 1
+        self._rng = rng or random.Random()
 
     @classmethod
-    def with_default_menu(cls) -> KioskStore:
-        return cls(menu_items=DEFAULT_MENU)
+    def with_default_menu(cls, rng: random.Random | None = None) -> KioskStore:
+        return cls(menu_items=DEFAULT_MENU, rng=rng)
 
     def list_menu(self, only_available: bool = True) -> list[MenuItem]:
         items: Iterable[MenuItem] = self._menu.values()
@@ -104,6 +119,22 @@ class KioskStore:
         order.status = OrderStatus.CANCELED
         order.canceled_at = utc_now()
         return order
+
+    def draw_coupon(self, order_id: int) -> Coupon | None:
+        """COUPON_POOL에서 가중치 확률로 쿠폰을 뽑습니다. 꽝이면 None, 주문당 1회."""
+        order = self._require_order(order_id)
+        if order.status is not OrderStatus.OPEN:
+            raise ValueError("Order is not open")
+        if order.coupon_drawn:
+            raise ValueError("Coupon already drawn for this order")
+
+        weights = [weight for weight, _ in COUPON_POOL]
+        coupons = [coupon for _, coupon in COUPON_POOL]
+        drawn = self._rng.choices(coupons, weights=weights, k=1)[0]
+
+        order.coupon_drawn = True
+        order.coupon = drawn
+        return drawn
 
     def pay_order(self, order_id: int, method: str, amount: int) -> Order:
         order = self._require_order(order_id)
