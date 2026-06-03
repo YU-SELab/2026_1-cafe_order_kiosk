@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
-from cafe_order_kiosk.models import MenuItem, Order, OrderItem, OrderStatus, Payment
+from cafe_order_kiosk.models import MenuItem, Order, OrderItem, OrderStatus, Payment,Size
 from cafe_order_kiosk.utils import utc_now
 
 DEFAULT_MENU: tuple[MenuItem, ...] = (
@@ -61,6 +61,7 @@ class KioskStore:
         menu_item_id: int,
         quantity: int,
         options: list[str] | None = None,
+        size: Size = Size.Medium,
     ) -> Order:
         order = self._require_order(order_id)
         if order.status is not OrderStatus.OPEN:
@@ -79,6 +80,7 @@ class KioskStore:
             name=menu_item.name,
             unit_price=menu_item.price,
             quantity=quantity,
+            size=size,
             options=options or [],
         )
         order.items.append(order_item)

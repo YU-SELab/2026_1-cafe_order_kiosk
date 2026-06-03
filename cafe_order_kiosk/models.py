@@ -22,6 +22,10 @@ class MenuItem:
     description: str | None = None
     is_available: bool = True
 
+class Size(str, Enum):
+    Small = "small"
+    Medium = "medium"
+    Large = "large"
 
 @dataclass
 class OrderItem:
@@ -29,6 +33,7 @@ class OrderItem:
     name: str
     unit_price: int
     quantity: int
+    size: Size = Size.Medium
     options: list[str] = field(default_factory=list)
 
     @property
