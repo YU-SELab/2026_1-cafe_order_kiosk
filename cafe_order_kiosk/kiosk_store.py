@@ -111,7 +111,7 @@ class KioskStore:
             raise ValueError("Order is not open")
         if not order.items:
             raise ValueError("Order has no items")
-        if amount != order.total:
+        if amount < 0 or amount > order.total: # 결제 요청 금액이 0원 미만이거나, 원본 주문 총액보다 큰 경우만 에러 처리
             raise ValueError("Payment amount does not match total")
 
         order.status = OrderStatus.PAID
