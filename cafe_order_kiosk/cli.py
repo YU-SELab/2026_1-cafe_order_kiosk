@@ -56,7 +56,7 @@ def print_help() -> None:
     print("\t메뉴")
     print("\t주문 생성 [메모]")
     print("\t주문 선택 <주문_id>")
-    print("\t주문 추가 <메뉴_id> <수량> [옵션]")
+    print("\t주문 추가 <메뉴_id> <수량> [사이즈: small|medium|large] [옵션]")
     print("\t주문 삭제 <라인번호>")
     print("\t주문 조회")
     print("\t주문 취소")
@@ -103,12 +103,19 @@ def handle_order(store: KioskStore, state: CLIState, args: list[str]) -> None:
             print("선택된 주문이 없습니다. 먼저 '주문 생성'을 사용하세요.")
             return
         if len(tail) < 2:
-            print("사용법: 주문 추가 <메뉴_id> <수량> [옵션]")
+            print("사용법: 주문 추가 <메뉴_id> <수량> [사이즈] [옵션]")
             return
         menu_id = parse_int_arg(tail[:1], "menu_id")
         quantity = parse_int_arg(tail[1:2], "qty")
         if menu_id is None or quantity is None:
             return
+        
+        from cafe_order_kiosk.models import Size
+        size = Size.Medium
+        remaining = tail[2:]
+        if remaining[0].lower() in {"small","meduium","large"}:
+            size = Size(remaining[0].lower())
+            remaining = remaining[1:]
 
         options_text = " ".join(tail[2:]).strip()
         options = (
@@ -221,6 +228,7 @@ def print_order(order) -> None:
 
     for idx, item in enumerate(order.items, start=1):
         options = f" [{', '.join(item.options)}]" if item.options else ""
+        size = f" ({item.size.value})" if item.size else "" 
         print(
             f"  {idx}. {item.name}{options} x{item.quantity}"
             f" - {format_money(item.line_total)}"
