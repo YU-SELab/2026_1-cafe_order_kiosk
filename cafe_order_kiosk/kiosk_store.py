@@ -93,6 +93,26 @@ class KioskStore:
 
         order.items.pop(line_index - 1)
         return order
+    
+    def update_item_quantity(self, order_id, line_index, quantity):
+        order = self._require_order(order_id)
+        
+        if order.status != OrderStatus.OPEN:
+            raise ValueError("수정할 수 없는 주문입니다.")
+            
+        if quantity < 1:
+            raise ValueError("잘못된 수량입니다.")
+            
+        computer_index = line_index - 1
+        
+        if computer_index < 0:
+            raise ValueError("잘못된 번호입니다.")
+        if computer_index >= len(order.items):
+            raise ValueError("잘못된 번호입니다.")
+            
+        order.items[computer_index].quantity = quantity
+        
+        return order
 
     def cancel_order(self, order_id: int) -> Order:
         order = self._require_order(order_id)
