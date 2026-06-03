@@ -52,6 +52,8 @@ class Order:
     paid_at: datetime | None = None
     canceled_at: datetime | None = None
     note: str | None = None
+    # 매장/포장 선택값이며, 결제 전에 한 번만 설정된다.
+    service_type: str | None = None
     payment: Payment | None = None
 
     @property

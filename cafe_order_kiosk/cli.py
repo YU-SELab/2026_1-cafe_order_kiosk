@@ -56,6 +56,7 @@ def print_help() -> None:
     print("\t메뉴")
     print("\t주문 생성 [메모]")
     print("\t주문 선택 <주문_id>")
+    print("\t주문 이용방식 <매장|포장>")
     print("\t주문 추가 <메뉴_id> <수량> [옵션]")
     print("\t주문 삭제 <라인번호>")
     print("\t주문 조회")
@@ -78,7 +79,7 @@ def handle_menu(store: KioskStore) -> None:
 
 def handle_order(store: KioskStore, state: CLIState, args: list[str]) -> None:
     if not args:
-        print("주문 명령어: 생성, 선택, 추가, 삭제, 조회, 취소")
+        print("주문 명령어: 생성, 선택, 이용방식, 추가, 삭제, 조회, 취소")
         return
 
     action, tail = args[0], args[1:]
@@ -98,6 +99,26 @@ def handle_order(store: KioskStore, state: CLIState, args: list[str]) -> None:
             return
         state.current_order_id = order.id
         print(f"주문 #{order.id}를 선택했습니다.")
+    elif action in {"이용방식", "service-type"}:
+        if state.current_order_id is None:
+            print("선택된 주문이 없습니다. 먼저 '주문 생성'을 사용하세요.")
+            return
+
+        if len(tail) != 1:
+            print("사용법: 주문 이용방식 <매장|포장>")
+            return
+
+        service_type = parse_service_type(tail[0])
+        if service_type is None:
+            return
+
+        try:
+            order = store.set_service_type(state.current_order_id, service_type)
+        except ValueError as exc:
+            print(str(exc))
+            return
+
+        print(f"주문 #{order.id} 이용방식이 {service_type}(으)로 설정되었습니다.")
     elif action in {"추가", "add"}:
         if state.current_order_id is None:
             print("선택된 주문이 없습니다. 먼저 '주문 생성'을 사용하세요.")
@@ -215,6 +236,10 @@ def print_order(order) -> None:
     print(f"주문 #{order.id} ({format_status(order.status)})")
     if order.note:
         print(f"메모: {order.note}")
+
+    service_type = order.service_type or "미정"
+    print(f"이용방식: {service_type}")
+
     if not order.items:
         print("  (비어 있음)")
         return
@@ -238,6 +263,18 @@ def parse_int_arg(args: list[str], name: str) -> int | None:
         print(f"잘못된 값: {name}")
         return None
 
+def parse_service_type(raw: str) -> str | None:
+    """CLI 입력값을 저장용 이용방식 라벨로 변환한다."""
+    service_type_map = {
+        "매장": "매장",
+        "포장": "포장",
+    }
+
+    service_type = service_type_map.get(raw.lower())
+    if service_type is None:
+        print("잘못된 이용방식입니다. 매장 또는 포장 중에서 선택하세요.")
+
+    return service_type
 
 def parse_status(raw: str) -> OrderStatus | None:
     normalized = raw.lower()
