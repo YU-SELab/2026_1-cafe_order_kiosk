@@ -74,6 +74,14 @@ class KioskStore:
         if not menu_item.is_available:
             raise ValueError("Menu item is not available")
 
+        for item in order.items:
+            if (
+                item.menu_item_id == menu_item.id
+                and item.options == (options or [])
+            ):
+                item.quantity += quantity
+                return order
+        
         order_item = OrderItem(
             menu_item_id=menu_item.id,
             name=menu_item.name,
