@@ -24,6 +24,7 @@ class KioskStore:
         self._menu: dict[int, MenuItem] = {item.id: item for item in (menu_items or [])}
         self._orders: dict[int, Order] = {}
         self._next_order_id = 1
+        self._menu_order_counts: dict[int, int] = {item_id: 0 for item_id in self._menu}
 
     @classmethod
     def with_default_menu(cls) -> KioskStore:
@@ -33,7 +34,10 @@ class KioskStore:
         items: Iterable[MenuItem] = self._menu.values()
         if only_available:
             items = [item for item in items if item.is_available]
-        return sorted(items, key=lambda item: item.id)
+
+        # 1. 횟수 기준으로 먼저 정렬 (내림차순)
+        # 2. 횟수가 같으면 ID 기준으로 정렬 (오름차순)    
+        return sorted(items, key=lambda item: (-self._menu_order_counts.get(item.id, 0), item.id))
 
     def get_menu_item(self, menu_item_id: int) -> MenuItem | None:
         return self._menu.get(menu_item_id)
@@ -117,6 +121,11 @@ class KioskStore:
         order.status = OrderStatus.PAID
         order.paid_at = utc_now()
         order.payment = Payment(method=method, amount=amount, paid_at=order.paid_at)
+        
+        # --- [추가 시작] 주문 횟수 카운팅 로직 ---
+        for item in order.items:
+            self._menu_order_counts[item.menu_item_id] = self._menu_order_counts.get(item.menu_item_id, 0) + item.quantity
+        # --- [추가 끝] ---
         return order
 
     def _require_order(self, order_id: int) -> Order:
