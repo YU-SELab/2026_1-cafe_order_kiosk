@@ -34,6 +34,7 @@ def test_pay_order_success() -> None:
     store = KioskStore.with_default_menu()
     order = store.create_order()
 
+    store.set_service_type(order.id, "포장")
     store.add_item(order.id, menu_item_id=1, quantity=1)
     store.pay_order(order.id, method="card", amount=3500)
 
@@ -48,16 +49,28 @@ def test_pay_order_amount_mismatch() -> None:
     store = KioskStore.with_default_menu()
     order = store.create_order()
 
+    store.set_service_type(order.id, "포장")
     store.add_item(order.id, menu_item_id=1, quantity=1)
 
     with pytest.raises(ValueError, match="Payment amount does not match total"):
         store.pay_order(order.id, method="card", amount=1000)
 
 
+def test_pay_order_requires_service_type() -> None:
+    store = KioskStore.with_default_menu()
+    order = store.create_order()
+
+    store.add_item(order.id, menu_item_id=1, quantity=1)
+
+    with pytest.raises(ValueError, match="Service type must be selected before payment"):
+        store.pay_order(order.id, method="card", amount=3500)
+
+
 def test_cancel_paid_order_is_error() -> None:
     store = KioskStore.with_default_menu()
     order = store.create_order()
 
+    store.set_service_type(order.id, "포장")
     store.add_item(order.id, menu_item_id=1, quantity=1)
     store.pay_order(order.id, method="card", amount=3500)
 

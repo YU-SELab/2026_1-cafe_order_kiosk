@@ -105,12 +105,28 @@ class KioskStore:
         order.canceled_at = utc_now()
         return order
 
+    def set_service_type(self, order_id: int, service_type: str) -> Order:
+        """결제 전에 주문 이용방식을 한 번만 설정한다."""
+        order = self._require_order(order_id)
+        if order.status is not OrderStatus.OPEN:
+            raise ValueError("Order is not open")
+        if order.service_type is not None:
+            raise ValueError("Service type is already set")
+        if service_type not in {"매장", "포장"}:
+            raise ValueError("Invalid service type")
+
+        order.service_type = service_type
+        return order
+
     def pay_order(self, order_id: int, method: str, amount: int) -> Order:
         order = self._require_order(order_id)
         if order.status is not OrderStatus.OPEN:
             raise ValueError("Order is not open")
         if not order.items:
             raise ValueError("Order has no items")
+        # 매장/포장 여부가 정해진 주문만 결제할 수 있다.
+        if order.service_type is None:
+            raise ValueError("Service type must be selected before payment")
         if amount != order.total:
             raise ValueError("Payment amount does not match total")
 
