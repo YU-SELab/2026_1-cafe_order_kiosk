@@ -70,9 +70,13 @@ def handle_menu(store: KioskStore) -> None:
     print("메뉴:")
     for item in store.list_menu():
         description = f" - {item.description}" if item.description else ""
+        # 재고 정보를 출력에 추가합니다.
+        # 재고가 0개면 '품절'로 표시하는 등의 로직을 넣으면 더 친절하겠죠?
+        stock_info = f" [재고: {item.stock}개]" if item.stock > 0 else " [품절]"
+        
         print(
             f"\t{item.id}. {item.name} ({item.category}) - {format_money(item.price)}"
-            f"{description}"
+            f"{description}{stock_info}"
         )
 
 
