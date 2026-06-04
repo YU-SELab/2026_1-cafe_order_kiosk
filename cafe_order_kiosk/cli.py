@@ -3,7 +3,7 @@ from __future__ import annotations
 import shlex
 from dataclasses import dataclass
 
-from cafe_order_kiosk.models import OrderStatus
+from cafe_order_kiosk.models import Order, OrderStatus
 from cafe_order_kiosk.kiosk_store import KioskStore
 from cafe_order_kiosk.utils import format_money
 
@@ -71,7 +71,7 @@ def handle_menu(store: KioskStore) -> None:
     for item in store.list_menu():
         description = f" - {item.description}" if item.description else ""
         print(
-            f"\t{item.id}. {item.name} ({item.category}) - {format_money(item.price)}"
+            f"\t{item.id}. {item.name} ({item.category}) - {format_money(item.price)}원"
             f"{description}"
         )
 
@@ -176,7 +176,7 @@ def handle_orders(store: KioskStore, args: list[str]) -> None:
 
     for order in orders:
         print(
-            f"  #{order.id} {format_status(order.status)} - {format_money(order.total)}"
+            f"  #{order.id} {format_status(order.status)} - {format_money(order.total)}원"
         )
 
 
@@ -208,7 +208,33 @@ def handle_pay(store: KioskStore, state: CLIState, args: list[str]) -> None:
         print(str(exc))
         return
 
-    print(f"주문 #{order.id} 결제 완료 ({method}).")
+    paid_order = store.get_order(order.id)
+    if paid_order is not None:
+        print_receipt(paid_order) #결제 완료 시 영수증을 출력하게 됨
+
+
+def print_receipt(order: Order) -> None:
+    """결제 완료된 주문의 영수증을 출력합니다."""
+    print("================================")
+    print("            영수증")
+    print("================================")
+    print(f" 주문 번호 : #{order.id}")
+    print(f" 결제 일시 : {order.paid_at.strftime('%Y-%m-%d %H:%M:%S')}") # 결제 시각 ex) 2026-06-05 12:00:00 이런 형식
+    if order.note:  # 메모가 있을 때만 출력, 없으면 생략
+        print(f" 메모      : {order.note}")
+    print("--------------------------------")
+    for item in order.items:
+        print(f" {item.name} x{item.quantity}  {format_money(item.line_total)}원")
+        if item.options:  #옵션이 여러개일 수 있으니 ,으로 구분!
+            print(f"   ㄴ 옵션: {', '.join(item.options)}")
+    print("--------------------------------")
+    print(f" 주문 금액 : {format_money(order.total)}원")
+    if order.payment.method in ("card", "카드"):  # 카드와 현금으로 결제되게 함
+        print(" 결제 수단 : 카드")
+    else:
+        print(" 결제 수단 : 현금")
+    print(f" 결제 금액 : {format_money(order.payment.amount)}원")
+    print("================================")
 
 
 def print_order(order) -> None:
@@ -223,9 +249,9 @@ def print_order(order) -> None:
         options = f" [{', '.join(item.options)}]" if item.options else ""
         print(
             f"  {idx}. {item.name}{options} x{item.quantity}"
-            f" - {format_money(item.line_total)}"
+            f" - {format_money(item.line_total)}원"
         )
-    print(f"합계: {format_money(order.total)}")
+    print(f"합계: {format_money(order.total)}원")
 
 
 def parse_int_arg(args: list[str], name: str) -> int | None:
@@ -253,6 +279,7 @@ def parse_status(raw: str) -> OrderStatus | None:
     if status is None:
         print("잘못된 상태입니다. 진행중, 결제완료, 취소 중에서 선택하세요.")
     return status
+
 
 def format_status(status: OrderStatus) -> str:
     status_map = {
