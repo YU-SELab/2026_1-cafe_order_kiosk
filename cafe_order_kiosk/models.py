@@ -36,6 +36,13 @@ class OrderItem:
         return self.unit_price * self.quantity
 
 
+# 쿠폰 뽑기로 획득하는 정률 할인 쿠폰
+@dataclass(frozen=True)
+class Coupon:
+    name: str
+    discount_rate: int  # 할인율(%)
+
+
 @dataclass(frozen=True)
 class Payment:
     method: str
@@ -53,7 +60,20 @@ class Order:
     canceled_at: datetime | None = None
     note: str | None = None
     payment: Payment | None = None
+    coupon: Coupon | None = None
+    coupon_drawn: bool = False  # 뽑기 시도 여부. 꽝이어도 True
+
+    @property
+    def subtotal(self) -> int:
+        return sum(item.line_total for item in self.items)
+
+    @property
+    def discount(self) -> int:
+        if self.coupon is None:
+            return 0
+        # 원 단위 정수 유지를 위해 내림 처리
+        return self.subtotal * self.coupon.discount_rate // 100
 
     @property
     def total(self) -> int:
-        return sum(item.line_total for item in self.items)
+        return self.subtotal - self.discount
