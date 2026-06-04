@@ -93,7 +93,25 @@ class KioskStore:
 
         order.items.pop(line_index - 1)
         return order
+    #주문이 진행중(OPEN) 상태 인지 확인한 후,
+    #선택한 주문 항목의 수량을 새로운 값으로 변경한다.
+    def update_item_quantity(
+            self,
+            order_id: int,
+            line_index: int,
+            quantity: int,
+            ) -> Order:
+        #사용자가 선택한 주문 항목의 수량을 변경한다.
+        order = self._require_order(order_id)
+        if order.status is not OrderStatus.OPEN:
+            raise ValueError("Order is not open")
+        if quantity < 1:
+            raise ValueError("Quantity must be at least 1")
+        if line_index < 1 or line_index >len(order.items):
+            raise ValueError("Line item not found")
 
+        order.items[line_index - 1].quantity = quantity
+        return order
     def cancel_order(self, order_id: int) -> Order:
         order = self._require_order(order_id)
         if order.status is OrderStatus.CANCELED:

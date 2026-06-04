@@ -59,6 +59,8 @@ def print_help() -> None:
     print("\t주문 추가 <메뉴_id> <수량> [옵션]")
     print("\t주문 삭제 <라인번호>")
     print("\t주문 조회")
+    #주문 항목 수량 수정 안내
+    print("\t주문 수정 <라인번호> <수량>")
     print("\t주문 취소")
     print("\t주문목록 목록 [진행중|결제완료|취소]")
     print("\t결제 <방법> [금액]")
@@ -78,7 +80,8 @@ def handle_menu(store: KioskStore) -> None:
 
 def handle_order(store: KioskStore, state: CLIState, args: list[str]) -> None:
     if not args:
-        print("주문 명령어: 생성, 선택, 추가, 삭제, 조회, 취소")
+        """수정 추가"""
+        print("주문 명령어: 생성, 선택, 추가, 수정, 삭제, 조회, 취소")
         return
 
     action, tail = args[0], args[1:]
@@ -122,6 +125,26 @@ def handle_order(store: KioskStore, state: CLIState, args: list[str]) -> None:
             print(str(exc))
             return
         print("항목이 추가되었습니다.")
+    #선택한 주문 항목의 수량을 변경하는 명령 처리
+    elif action in {"수정", "update"}:
+        if state.current_order_id is None:
+            print("선택된 주문이 없습니다. 먼저 '주문 생성'을 사용하세요.")
+            return
+        if len(tail) < 2:
+            print("사용법: 주문 수정 <라인번호> <수량>")
+            return
+        #입력된 라인 번호와 수량을 정수로 변환
+        line_index = parse_int_arg(tail[:1], "line_index")
+        quantity = parse_int_arg(tail[1:2],"quantity")
+        if line_index is None or quantity is None:
+            return
+        try:
+            #주문 항목 수량 수정 실
+            store.update_item_quantity(state.current_order_id, line_index, quantity)
+        except ValueError as exc:
+            print(str(exc))
+            return
+        print("수량이 수정되었습니다.")
     elif action in {"삭제", "remove"}:
         if state.current_order_id is None:
             print("선택된 주문이 없습니다. 먼저 '주문 생성'을 사용하세요.")
