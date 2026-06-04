@@ -24,6 +24,7 @@ class KioskStore:
         self._menu: dict[int, MenuItem] = {item.id: item for item in (menu_items or [])}
         self._orders: dict[int, Order] = {}
         self._next_order_id = 1
+        self._next_queue_number = 1
 
     @classmethod
     def with_default_menu(cls) -> KioskStore:
@@ -117,7 +118,24 @@ class KioskStore:
         order.status = OrderStatus.PAID
         order.paid_at = utc_now()
         order.payment = Payment(method=method, amount=amount, paid_at=order.paid_at)
+        order.queue_number = self._next_queue_number
+        self._next_queue_number += 1
         return order
+
+    def get_waiting_orders(self) -> list[Order]:
+        """결제 완료되었으나 아직 픽업되지 않은 주문 목록 반환"""
+        return [
+            order for order in self._orders.values()
+            if order.status is OrderStatus.PAID and order.queue_number is not None
+        ]
+
+    def pickup_order(self, queue_number: int) -> Order:
+        """대기번호로 픽업 처리 (주문 목록에서 제거)"""
+        for order in self._orders.values():
+            if order.queue_number == queue_number:
+                del self._orders[order.id]
+                return order
+        raise ValueError(f"대기번호 {queue_number}에 해당하는 주문이 없습니다.")
 
     def _require_order(self, order_id: int) -> Order:
         order = self._orders.get(order_id)

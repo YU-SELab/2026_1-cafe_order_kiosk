@@ -45,6 +45,10 @@ def run_cli() -> int:
             handle_orders(store, args)
         elif command in {"결제", "pay"}:
             handle_pay(store, state, args)
+        elif command in {"대기현황", "waiting"}:
+            handle_waiting(store)
+        elif command in {"픽업", "pickup"}:
+            handle_pickup(store, args)
         else:
             print("알 수 없는 명령입니다. '도움말'을 입력하세요.")
     print("종료합니다.")
@@ -62,6 +66,8 @@ def print_help() -> None:
     print("\t주문 취소")
     print("\t주문목록 목록 [진행중|결제완료|취소]")
     print("\t결제 <방법> [금액]")
+    print("\t대기현황")
+    print("\t픽업 <대기번호>")
     print("\t도움말")
     print("\t종료")
 
@@ -209,6 +215,29 @@ def handle_pay(store: KioskStore, state: CLIState, args: list[str]) -> None:
         return
 
     print(f"주문 #{order.id} 결제 완료 ({method}).")
+    print(f"대기번호: {order.queue_number}번")
+
+
+def handle_waiting(store: KioskStore) -> None:
+    orders = store.get_waiting_orders()
+    if not orders:
+        print("대기 중인 주문이 없습니다.")
+        return
+    print("대기 현황:")
+    for order in sorted(orders, key=lambda o: o.queue_number):
+        print(f"  [{order.queue_number}번] 주문 #{order.id} - {format_money(order.total)}")
+
+
+def handle_pickup(store: KioskStore, args: list[str]) -> None:
+    queue_number = parse_int_arg(args, "queue_number")
+    if queue_number is None:
+        return
+    try:
+        order = store.pickup_order(queue_number)
+    except ValueError as exc:
+        print(str(exc))
+        return
+    print(f"[{order.queue_number}번] 픽업 완료되었습니다.")
 
 
 def print_order(order) -> None:
@@ -253,6 +282,7 @@ def parse_status(raw: str) -> OrderStatus | None:
     if status is None:
         print("잘못된 상태입니다. 진행중, 결제완료, 취소 중에서 선택하세요.")
     return status
+
 
 def format_status(status: OrderStatus) -> str:
     status_map = {
