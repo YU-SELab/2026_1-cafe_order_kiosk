@@ -124,3 +124,14 @@ class KioskStore:
         if order is None:
             raise ValueError("Order not found")
         return order
+    
+    def get_popular_menu_statistics(self) -> list[tuple[str, int]]:
+        statistics: dict[str, int] = {}
+        for order in self._orders.values():
+            if order.status is not OrderStatus.PAID:
+                continue
+            for item in order.items:
+                statistics[item.name] = (statistics.get(item.name, 0)+ item.quantity)
+        result = list(statistics.items())
+        result.sort(key=lambda item: (-item[1], item[0]))
+        return result

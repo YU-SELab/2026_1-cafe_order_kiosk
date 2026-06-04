@@ -45,6 +45,8 @@ def run_cli() -> int:
             handle_orders(store, args)
         elif command in {"결제", "pay"}:
             handle_pay(store, state, args)
+        elif command in {"통계", "stats"}:
+            handle_statistics(store, args)
         else:
             print("알 수 없는 명령입니다. '도움말'을 입력하세요.")
     print("종료합니다.")
@@ -62,6 +64,7 @@ def print_help() -> None:
     print("\t주문 취소")
     print("\t주문목록 목록 [진행중|결제완료|취소]")
     print("\t결제 <방법> [금액]")
+    print("\t통계 인기메뉴")
     print("\t도움말")
     print("\t종료")
 
@@ -261,3 +264,15 @@ def format_status(status: OrderStatus) -> str:
         OrderStatus.CANCELED: "취소",
     }
     return status_map.get(status, status.value)
+
+def handle_statistics(store: KioskStore, args: list[str],) -> None:
+    if args != ["인기메뉴"]:
+        print("사용법: 통계 인기메뉴")
+        return
+    statistics = store.get_popular_menu_statistics()
+    if not statistics:
+        print("결제 완료된 주문이 없습니다.")
+        return
+    print("=== 인기 메뉴 순위 ===")
+    for rank, (menu_name, quantity) in enumerate(statistics, start=1,):
+        print( f"{rank}위. "f"{menu_name} - "f"{quantity}개 판매")
