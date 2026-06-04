@@ -70,9 +70,11 @@ def handle_menu(store: KioskStore) -> None:
     print("메뉴:")
     for item in store.list_menu():
         description = f" - {item.description}" if item.description else ""
+        # 여기서 stock을 출력하도록 수정
+        stock_info = f" (재고: {item.stock})"
         print(
             f"\t{item.id}. {item.name} ({item.category}) - {format_money(item.price)}"
-            f"{description}"
+            f"{stock_info}{description}"
         )
 
 

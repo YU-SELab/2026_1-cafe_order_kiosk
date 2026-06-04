@@ -117,6 +117,18 @@ class KioskStore:
             raise ValueError("Order has no items")
         if amount != order.total:
             raise ValueError("Payment amount does not match total")
+        
+        # [재고 검증] 결제 전 모든 항목의 재고가 충분한지 확인
+        for item in order.items:
+            menu_item = self._menu.get(item.menu_item_id)
+            if menu_item.stock < item.quantity:
+                raise ValueError(f"{menu_item.name}의 재고가 부족합니다.")
+
+        # [재고 차감] 검증 통과 후 재고 감소
+        for item in order.items:
+            menu_item = self._menu.get(item.menu_item_id)
+            menu_item.stock -= item.quantity
+        
 
         order.status = OrderStatus.PAID
         order.paid_at = utc_now()

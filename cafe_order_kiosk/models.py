@@ -13,14 +13,19 @@ class OrderStatus(str, Enum):
     CANCELED = "canceled"
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=False)
 class MenuItem:
     id: int
     name: str
     price: int
     category: str | None = None
     description: str | None = None
-    is_available: bool = True
+    stock: int = 10  # 기본 재고를 10개로 설정
+    
+
+    @property
+    def is_available(self) -> bool:
+        return self.stock > 0  # 재고가 있어야만 주문 가능
 
 
 @dataclass
