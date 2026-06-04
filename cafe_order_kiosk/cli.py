@@ -105,10 +105,24 @@ def handle_order(store: KioskStore, state: CLIState, args: list[str]) -> None:
         if len(tail) < 2:
             print("사용법: 주문 추가 <메뉴_id> <수량> [옵션]")
             return
-        menu_id = parse_int_arg(tail[:1], "menu_id")
+
+        menu_input = tail[0]
         quantity = parse_int_arg(tail[1:2], "qty")
-        if menu_id is None or quantity is None:
+        if quantity is None:
             return
+
+        if menu_input.isdigit():
+            menu_id = int(menu_input)
+        else:
+            menu_id = None
+            for item in store.list_menu():
+                if item.name.lower() == menu_input.lower():
+                    menu_id = item.id
+                    break            
+                    
+            if menu_id is None:
+                print("메뉴를 찾을 수 없습니다.")
+                return
 
         options_text = " ".join(tail[2:]).strip()
         options = (
