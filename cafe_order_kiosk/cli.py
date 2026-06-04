@@ -45,6 +45,8 @@ def run_cli() -> int:
             handle_orders(store, args)
         elif command in {"결제", "pay"}:
             handle_pay(store, state, args)
+        elif command == "주문 초기화":
+            handle_clear_orders(store, state)
         else:
             print("알 수 없는 명령입니다. '도움말'을 입력하세요.")
     print("종료합니다.")
@@ -60,6 +62,7 @@ def print_help() -> None:
     print("\t주문 삭제 <라인번호>")
     print("\t주문 조회")
     print("\t주문 취소")
+    print("\t주문 초기화")
     print("\t주문목록 목록 [진행중|결제완료|취소]")
     print("\t결제 <방법> [금액]")
     print("\t도움말")
@@ -78,7 +81,7 @@ def handle_menu(store: KioskStore) -> None:
 
 def handle_order(store: KioskStore, state: CLIState, args: list[str]) -> None:
     if not args:
-        print("주문 명령어: 생성, 선택, 추가, 삭제, 조회, 취소")
+        print("주문 명령어: 생성, 선택, 추가, 삭제, 조회, 취소, 초기화")
         return
 
     action, tail = args[0], args[1:]
@@ -154,6 +157,8 @@ def handle_order(store: KioskStore, state: CLIState, args: list[str]) -> None:
             print(str(exc))
             return
         print(f"주문 #{order.id}가 취소되었습니다.")
+    elif action == "초기화":
+        handle_clear_orders(store, state)
     else:
         print("알 수 없는 주문 명령어입니다.")
 
@@ -210,6 +215,18 @@ def handle_pay(store: KioskStore, state: CLIState, args: list[str]) -> None:
 
     print(f"주문 #{order.id} 결제 완료 ({method}).")
 
+def handle_clear_orders(
+    store: KioskStore,
+    state: CLIState,
+) -> None:
+
+    count = len(store.list_orders())
+
+    store.clear_orders()
+
+    state.current_order_id = None
+
+    print(f"{count}개의 주문이 삭제되었습니다.")
 
 def print_order(order) -> None:
     print(f"주문 #{order.id} ({format_status(order.status)})")

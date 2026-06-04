@@ -124,3 +124,7 @@ class KioskStore:
         if order is None:
             raise ValueError("Order not found")
         return order
+    
+    def clear_orders(self) -> None:
+        self._orders.clear()
+        self._next_order_id = 1
