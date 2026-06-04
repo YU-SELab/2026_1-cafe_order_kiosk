@@ -105,7 +105,7 @@ class KioskStore:
         order.canceled_at = utc_now()
         return order
 
-    def pay_order(self, order_id: int, method: str, amount: int) -> Order:
+    def pay_order(self, order_id: int, method: str, amount: int, receipt_number: str | None = None) -> Order:
         order = self._require_order(order_id)
         if order.status is not OrderStatus.OPEN:
             raise ValueError("Order is not open")
@@ -116,7 +116,7 @@ class KioskStore:
 
         order.status = OrderStatus.PAID
         order.paid_at = utc_now()
-        order.payment = Payment(method=method, amount=amount, paid_at=order.paid_at)
+        order.payment = Payment(method=method, amount=amount, paid_at=order.paid_at, receipt_number=receipt_number)
         return order
 
     def _require_order(self, order_id: int) -> Order:

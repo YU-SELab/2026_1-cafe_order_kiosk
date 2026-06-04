@@ -41,6 +41,7 @@ class Payment:
     method: str
     amount: int
     paid_at: datetime
+    receipt_number: str | None = None  # 현금 영수증 번호 추가
 
 
 @dataclass

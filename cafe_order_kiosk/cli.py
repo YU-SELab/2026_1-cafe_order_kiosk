@@ -3,9 +3,9 @@ from __future__ import annotations
 import shlex
 from dataclasses import dataclass
 
-from cafe_order_kiosk.models import OrderStatus
+from cafe_order_kiosk.models import OrderStatus, Order
 from cafe_order_kiosk.kiosk_store import KioskStore
-from cafe_order_kiosk.utils import format_money
+from cafe_order_kiosk.utils import format_money, is_valid_receipt_number
 
 
 @dataclass
@@ -62,6 +62,9 @@ def print_help() -> None:
     print("\t주문 취소")
     print("\t주문목록 목록 [진행중|결제완료|취소]")
     print("\t결제 <방법> [금액]")
+    print("\t(※ 현금 영수증 발급 시 아래 형식으로 추가 입력)")
+    print("\t  - 개인 : 결제 현금 [금액] 개인 XXX-XXXX-XXXX")
+    print("\t  - 사업자 : 결제 현금 [금액] 사업자 XXX-XX-XXXXX")
     print("\t도움말")
     print("\t종료")
 
@@ -180,36 +183,79 @@ def handle_orders(store: KioskStore, args: list[str]) -> None:
         )
 
 
+# 결제 완료 후 주문 내역을 텍스트 파일 형태의 영수증으로 저장
+def save_receipt_file(order: Order) -> None:
+    filename = f"receipt_{order.id}.txt"
+    with open(filename, "w", encoding="utf-8") as f:
+        f.write(f"--- 영수증 (주문 #{order.id}) ---\n")
+        formatted_time = order.paid_at.strftime("%Y-%m-%d %H:%M:%S") if order.paid_at else "알 수 없음"
+        f.write(f"결제 일시 : {formatted_time}\n")
+        f.write(f"결제 수단 : {order.payment.method}\n")
+        if order.payment.receipt_number:
+            f.write(f"현금 영수증 : {order.payment.receipt_number}\n")
+        f.write("-" * 20 + "\n")
+        for item in order.items:
+            f.write(f"{item.name} x{item.quantity} - {format_money(item.line_total)}원\n")
+        f.write(f"합계 : {format_money(order.total)}원\n")
+    print(f"영수증이 '{filename}' 파일로 저장되었습니다.")
+
+
 def handle_pay(store: KioskStore, state: CLIState, args: list[str]) -> None:
     if state.current_order_id is None:
         print("선택된 주문이 없습니다. 먼저 '주문 생성'을 사용하세요.")
         return
     if not args:
-        print("사용법: 결제 <방법> [금액]")
+        print("사용법: 결제 <방법> [금액] (현금 영수증 입력 방법은 '도움말' 참조)")
         return
 
     method = args[0]
     amount = None
+    receipt_type = None
+    receipt_num = None
+    
     if len(args) > 1:
         amount = parse_int_arg(args[1:2], "amount")
         if amount is None:
             return
+            
+    if len(args) > 2:
+        receipt_type = args[2]
+    if len(args) > 3:
+        receipt_num = args[3]
+
+    # 현금 결제 시 입력값 검증 로직
+    if method == "현금":
+        if receipt_type and not receipt_num:
+            print("현금 영수증 번호를 입력해주세요.")
+            return
+        if receipt_type and receipt_num:
+            if receipt_type not in ["개인", "사업자"]:
+                print("현금 영수증 종류는 '개인' 또는 '사업자'로 입력해주세요.")
+                return
+            if not is_valid_receipt_number(receipt_type, receipt_num):
+                print(f"잘못된 형식의 {receipt_type} 현금영수증 번호입니다.")
+                return
 
     order = store.get_order(state.current_order_id)
     if order is None:
         print("주문을 찾을 수 없습니다.")
         return
-    if amount is None:
-        amount = order.total
-
+    
     try:
-        store.pay_order(order.id, method, amount)
+        formatted_receipt = f"[{receipt_type}] {receipt_num}" if receipt_num else None
+        
+        store.pay_order(order.id, method, amount or order.total, formatted_receipt)
+        print(f"주문 #{order.id} 결제 완료 ({method})." + (f" 현금 영수증: {formatted_receipt}" if formatted_receipt else ""))
+        
+        # 결제 성공 시 파일 내보내기 실행
+        update = store.get_order(order.id)
+        if update:
+            save_receipt_file(update)
+            
     except ValueError as exc:
         print(str(exc))
         return
-
-    print(f"주문 #{order.id} 결제 완료 ({method}).")
-
+    
 
 def print_order(order) -> None:
     print(f"주문 #{order.id} ({format_status(order.status)})")
@@ -253,6 +299,7 @@ def parse_status(raw: str) -> OrderStatus | None:
     if status is None:
         print("잘못된 상태입니다. 진행중, 결제완료, 취소 중에서 선택하세요.")
     return status
+
 
 def format_status(status: OrderStatus) -> str:
     status_map = {
