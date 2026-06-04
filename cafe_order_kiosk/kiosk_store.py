@@ -6,16 +6,16 @@ from cafe_order_kiosk.models import MenuItem, Order, OrderItem, OrderStatus, Pay
 from cafe_order_kiosk.utils import utc_now
 
 DEFAULT_MENU: tuple[MenuItem, ...] = (
-    MenuItem(id=1, name="Americano", price=3500, category="coffee"),
-    MenuItem(id=2, name="Latte", price=4000, category="coffee"),
-    MenuItem(id=3, name="Cappuccino", price=4200, category="coffee"),
-    MenuItem(id=4, name="Cold Brew", price=4500, category="coffee"),
-    MenuItem(id=5, name="Matcha Latte", price=4800, category="tea"),
-    MenuItem(id=6, name="Chamomile Tea", price=3800, category="tea"),
-    MenuItem(id=7, name="Lemonade", price=4200, category="juice"),
-    MenuItem(id=8, name="Butter Croissant", price=3500, category="bakery"),
-    MenuItem(id=9, name="Blueberry Muffin", price=3200, category="bakery"),
-    MenuItem(id=10, name="Cheesecake", price=5200, category="dessert"),
+    MenuItem(id=1, name="아메리카노", price=3500, category="커피"),
+    MenuItem(id=2, name="카페라떼", price=4000, category="커피"),
+    MenuItem(id=3, name="카푸치노", price=4200, category="커피"),
+    MenuItem(id=4, name="콜드 브루", price=4500, category="커피"),
+    MenuItem(id=5, name="말차 라떼", price=4800, category="티"),
+    MenuItem(id=6, name="캐모마일 티", price=3800, category="티"),
+    MenuItem(id=7, name="레몬에이드", price=4200, category="음료"),
+    MenuItem(id=8, name="버터 크루아상", price=3500, category="빵"),
+    MenuItem(id=9, name="블루베리 머핀", price=3200, category="빵"),
+    MenuItem(id=10, name="치즈케이크", price=5200, category="디저트"),
 )
 
 
