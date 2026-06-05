@@ -206,13 +206,12 @@ def handle_pay(store: KioskStore, state: CLIState, args: list[str]) -> None:
 
     # 쿠폰 사용 여부 확인
     print(f"\n현재 결제하실 금액은 {format_money(amount)}원입니다.")
-    coupon_choice = input("사용 가능한 1000원할인 쿠폰이 있습니다. 사용하시겠습니까? (y/n): ").strip().lower()
-    
-    if coupon_choice in {"y", "yes", "ㅛ", "네"}:
+    coupon_choice = input("사용 가능한 1000원할인 쿠폰이 있습니다. 사용하시겠습니까? (y/n): ")
+    if coupon_choice in {"y"}:
         discount = 1000  
         # 금액이 마이너스가 되지 않도록 방지
         amount = max(0, amount - discount)
-        print(f"✨ 1,000원 할인 쿠폰이 적용되었습니다!")
+        print(f"1,000원 할인 쿠폰이 적용되었습니다!")
         print(f" 최종 결제 금액: {format_money(amount)}원")
     else:
         print("쿠폰을 사용하지 않고 결제를 진행합니다.")
@@ -222,8 +221,8 @@ def handle_pay(store: KioskStore, state: CLIState, args: list[str]) -> None:
     
     # 보유 포인트가 있고, 결제할 금액도 남아있을 때
     if state.total_points > 0 and amount > 0:
-        point_choice = input(f"포인트({format_money(state.total_points)}P)를 전액 사용하시겠습니까? (y/n): ").strip().lower()
-        if point_choice in {"y", "yes", "ㅛ", "네"}:
+        point_choice = input(f"포인트({format_money(state.total_points)}P)를 사용하시겠습니까? (y/n): ")
+        if point_choice in {"y"}:
             # 결제 금액보다 포인트가 더 많을 경우를 대비해 차감액 계산
             used_points = min(amount, state.total_points)
             amount -= used_points
@@ -246,7 +245,7 @@ def handle_pay(store: KioskStore, state: CLIState, args: list[str]) -> None:
 
     point_rate = 0.05  # 5% 적립률
     earned_points = int(amount * point_rate)
-    print(f"결제 혜택: 이번 주문으로 {earned_points} 포인트가 적립되었습니다!")
+    print(f"{earned_points} 포인트가 적립되었습니다!")
 
 
 def print_order(order) -> None:
