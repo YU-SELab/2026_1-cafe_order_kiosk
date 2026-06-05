@@ -61,7 +61,7 @@ def print_help() -> None:
     print("\t주문 조회")
     print("\t주문 취소")
     print("\t주문목록 목록 [진행중|결제완료|취소]")
-    print("\t결제 <방법> [금액]")
+    print("\t결제 <방법> [금액] [포인트 사용]")    #포인트 사용 추가
     print("\t도움말")
     print("\t종료")
 
@@ -185,30 +185,44 @@ def handle_pay(store: KioskStore, state: CLIState, args: list[str]) -> None:
         print("선택된 주문이 없습니다. 먼저 '주문 생성'을 사용하세요.")
         return
     if not args:
-        print("사용법: 결제 <방법> [금액]")
+        print("사용법: 결제 <방법> [금액] [포인트 사용]")     #포인트 사용 추가
         return
 
     method = args[0]
     amount = None
+    use_point = 0 #사용 포인트의 기본값
     if len(args) > 1:
         amount = parse_int_arg(args[1:2], "amount")
         if amount is None:
+            return
+    if len(args)>2:     #인자 세 개가 들어왔을때 마지막 인자를 포인트로 인식
+        use_point = parse_int_arg(args[2:3], "use_point")
+        if use_point is None:
+            return
+        if use_point>state.points: #사용하려는 포인트가 보유 포인트보다 많다면 사용 불가
+            print(f"잔여 포인트가 부족합니다. [현재 보유 포인트: {state.total_point}P]")
             return
 
     order = store.get_order(state.current_order_id)
     if order is None:
         print("주문을 찾을 수 없습니다.")
         return
-    if amount is None:
-        amount = order.total
+    if amount is None:      #사용할 포인트만큼 차감해 남은 금액을 결제
+        amount = max(0, order.total - use_point)
 
     try:
-        store.pay_order(order.id, method, amount)
+        store.pay_order(order.id, method, amount, use_point=use_point)  #ust_point를 추가
     except ValueError as exc:
         print(str(exc))
         return
 
+    state.total_point -= use_point
+    earned_point = int(amount*0.1)      #포인트 10% 적립
+    state.total_point += earned_point
+
+    #포인트 관련 문구들도 출력하도록 수정
     print(f"주문 #{order.id} 결제 완료 ({method}).")
+    print(f"사용 포인트: {use_point}P | 적립 포인트: {earned_point}P | 현재 포인트: {state.total_point}P")
 
 
 def print_order(order) -> None:
