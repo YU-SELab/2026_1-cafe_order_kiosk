@@ -1,0 +1,90 @@
+[
+  {
+    "id": 1,
+    "name": "PremiumAmericano",
+    "price": 4000,
+    "category": "coffee",
+    "description": "프리미엄원두",
+    "is_available": true
+  },
+  {
+    "id": 2,
+    "name": "Latte",
+    "price": 4000,
+    "category": "coffee",
+    "description": null,
+    "is_available": true
+  },
+  {
+    "id": 3,
+    "name": "Cappuccino",
+    "price": 4200,
+    "category": "coffee",
+    "description": null,
+    "is_available": true
+  },
+  {
+    "id": 4,
+    "name": "Cold Brew",
+    "price": 4500,
+    "category": "coffee",
+    "description": null,
+    "is_available": true
+  },
+  {
+    "id": 5,
+    "name": "Matcha Latte",
+    "price": 4800,
+    "category": "tea",
+    "description": null,
+    "is_available": true
+  },
+  {
+    "id": 6,
+    "name": "Chamomile Tea",
+    "price": 3800,
+    "category": "tea",
+    "description": null,
+    "is_available": true
+  },
+  {
+    "id": 7,
+    "name": "Lemonade",
+    "price": 4200,
+    "category": "juice",
+    "description": null,
+    "is_available": true
+  },
+  {
+    "id": 8,
+    "name": "Butter Croissant",
+    "price": 3500,
+    "category": "bakery",
+    "description": null,
+    "is_available": true
+  },
+  {
+    "id": 9,
+    "name": "Blueberry Muffin",
+    "price": 3200,
+    "category": "bakery",
+    "description": null,
+    "is_available": true
+  },
+  {
+    "id": 10,
+    "name": "Cheesecake",
+    "price": 5200,
+    "category": "dessert",
+    "description": null,
+    "is_available": true
+  },
+  {
+    "id": 11,
+    "name": "StrawberryLatte",
+    "price": 5500,
+    "category": "coffee",
+    "description": null,
+    "is_available": true
+  }
+]

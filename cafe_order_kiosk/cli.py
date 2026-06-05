@@ -45,6 +45,18 @@ def run_cli() -> int:
             handle_orders(store, args)
         elif command in {"결제", "pay"}:
             handle_pay(store, state, args)
+        elif command in {"통계", "stats"}:
+            handle_statistics(store, args)
+        elif command == "메뉴추가":
+            handle_add_menu(store, args)
+        elif command == "메뉴수정":
+            handle_update_menu(store, args)
+        elif command == "메뉴삭제":
+            handle_delete_menu(store, args)
+        elif command == "메뉴복구":
+            handle_restore_menu(store, args)
+        elif command in {"관리메뉴", "all-menu"}:
+            handle_all_menu(store)
         else:
             print("알 수 없는 명령입니다. '도움말'을 입력하세요.")
     print("종료합니다.")
@@ -54,6 +66,11 @@ def run_cli() -> int:
 def print_help() -> None:
     print("명령어:")
     print("\t메뉴")
+    print("\t관리메뉴")
+    print("\t메뉴추가 <이름> <가격> [카테고리] [설명]")
+    print("\t메뉴수정 <id> <이름> <가격> [카테고리] [설명]")
+    print("\t메뉴삭제 <id>")
+    print("\t메뉴복구 <id>")
     print("\t주문 생성 [메모]")
     print("\t주문 선택 <주문_id>")
     print("\t주문 추가 <메뉴_id> <수량> [옵션]")
@@ -62,6 +79,7 @@ def print_help() -> None:
     print("\t주문 취소")
     print("\t주문목록 목록 [진행중|결제완료|취소]")
     print("\t결제 <방법> [금액]")
+    print("\t통계 인기메뉴")
     print("\t도움말")
     print("\t종료")
 
@@ -261,3 +279,136 @@ def format_status(status: OrderStatus) -> str:
         OrderStatus.CANCELED: "취소",
     }
     return status_map.get(status, status.value)
+
+def handle_statistics(store: KioskStore, args: list[str],) -> None:
+    if args != ["인기메뉴"]:
+        print("사용법: 통계 인기메뉴")
+        return
+    statistics = store.get_popular_menu_statistics()
+    if not statistics:
+        print("결제 완료된 주문이 없습니다.")
+        return
+    print("=== 인기 메뉴 순위 ===")
+    for rank, (menu_name, quantity) in enumerate(statistics, start=1,):
+        print( f"{rank}위. "f"{menu_name} - "f"{quantity}개 판매")
+
+# 메뉴 이름과 가격은 필수 입력값
+def handle_add_menu(store: KioskStore, args: list[str]) -> None:
+    if len(args) < 2:
+        print("사용법: 메뉴추가 <이름> <가격> [카테고리] [설명]")
+        return
+
+    name = args[0]
+
+    price = parse_int_arg(args[1:2], "price")
+    if price is None:
+        return
+
+    category = args[2] if len(args) >= 3 else None
+    description = " ".join(args[3:]) if len(args) >= 4 else None
+
+    try:
+        menu_item = store.add_menu_item(
+            name=name,
+            price=price,
+            category=category,
+            description=description,
+        )
+
+        print(
+            f"메뉴 추가 완료: "
+            f"{menu_item.id}. "
+            f"{menu_item.name} "
+            f"({format_money(menu_item.price)})"
+        )
+
+    except ValueError as exc:
+        print(str(exc))
+
+# 수정 대상 메뉴 ID가 존재하는지 확인한다.
+def handle_update_menu(store: KioskStore, args: list[str]) -> None:
+    if len(args) < 3:
+        print("사용법: 메뉴수정 <id> <이름> <가격> [카테고리] [설명]")
+        return
+
+    menu_id = parse_int_arg(args[:1], "menu_id")
+    if menu_id is None:
+        return
+
+    name = args[1]
+
+    price = parse_int_arg(args[2:3], "price")
+    if price is None:
+        return
+
+    category = args[3] if len(args) >= 4 else None
+    description = " ".join(args[4:]) if len(args) >= 5 else None
+
+    try:
+        menu_item = store.update_menu_item(
+            menu_id=menu_id,
+            name=name,
+            price=price,
+            category=category,
+            description=description,
+        )
+
+        print(
+            f"메뉴 수정 완료: "
+            f"{menu_item.id}. "
+            f"{menu_item.name} "
+            f"({format_money(menu_item.price)})"
+        )
+
+    except ValueError as exc:
+        print(str(exc))
+
+# 메뉴를 실제 삭제하지 않고 판매 중지 처리한다.
+def handle_delete_menu(store: KioskStore, args: list[str]) -> None:
+    menu_id = parse_int_arg(args, "menu_id")
+
+    if menu_id is None:
+        return
+
+    try:
+        menu_item = store.delete_menu_item(menu_id)
+
+        print(
+            f"메뉴 삭제 완료: "
+            f"{menu_item.id}. "
+            f"{menu_item.name}"
+        )
+
+    except ValueError as exc:
+        print(str(exc))
+
+# 판매 중지된 메뉴를 다시 활성화한다.
+def handle_restore_menu(store: KioskStore, args: list[str]) -> None:
+    menu_id = parse_int_arg(args, "menu_id")
+
+    if menu_id is None:
+        return
+
+    try:
+        menu_item = store.restore_menu_item(menu_id)
+
+        print(
+            f"메뉴 복구 완료: "
+            f"{menu_item.id}. "
+            f"{menu_item.name}"
+        )
+
+    except ValueError as exc:
+        print(str(exc))
+
+# 관리자용 메뉴 조회 삭제된 메뉴까지 포함하여 출력한다.
+def handle_all_menu(store: KioskStore) -> None:
+    print("관리메뉴:")
+    for item in store.list_menu(False):
+        description = f" - {item.description}" if item.description else ""
+        status = "판매중" if item.is_available else "삭제됨"
+
+        print(
+            f"\t{item.id}. {item.name} ({item.category}) - {format_money(item.price)}"
+            f"{description} [{status}]"
+        )
