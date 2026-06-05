@@ -2,8 +2,8 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
-from cafe_order_kiosk.models import MenuItem, Order, OrderItem, OrderStatus, Payment
-from cafe_order_kiosk.utils import utc_now
+from cafe_order_kiosk.models import MenuItem, Order, OrderItem, OrderStatus, Payment, SalesAnalytics
+from cafe_order_kiosk.utils import local_now
 
 DEFAULT_MENU: tuple[MenuItem, ...] = (
     MenuItem(id=1, name="Americano", price=3500, category="coffee"),
@@ -80,6 +80,7 @@ class KioskStore:
             unit_price=menu_item.price,
             quantity=quantity,
             options=options or [],
+            category=menu_item.category,
         )
         order.items.append(order_item)
         return order
@@ -102,7 +103,7 @@ class KioskStore:
             raise ValueError("Paid order cannot be canceled")
 
         order.status = OrderStatus.CANCELED
-        order.canceled_at = utc_now()
+        order.canceled_at = local_now()
         return order
 
     def pay_order(self, order_id: int, method: str, amount: int) -> Order:
@@ -115,7 +116,7 @@ class KioskStore:
             raise ValueError("Payment amount does not match total")
 
         order.status = OrderStatus.PAID
-        order.paid_at = utc_now()
+        order.paid_at = local_now()
         order.payment = Payment(method=method, amount=amount, paid_at=order.paid_at)
         return order
 
@@ -124,3 +125,52 @@ class KioskStore:
         if order is None:
             raise ValueError("Order not found")
         return order
+
+    def get_sales_analytics(self) -> SalesAnalytics:
+        from collections import Counter
+
+        paid_orders = [o for o in self._orders.values() if o.status == OrderStatus.PAID]
+
+        # 오늘 날짜 (로컬 기준)
+        now = local_now()
+        local_today = now.date()
+
+        today_paid_orders = []
+        for o in paid_orders:
+            if o.paid_at is not None:
+                if o.paid_at.date() == local_today:
+                    today_paid_orders.append(o)
+
+        today_sales = sum(o.total for o in today_paid_orders)
+        today_count = len(today_paid_orders)
+
+        # 결제 수단 비율
+        payment_methods: dict[str, int] = {}
+        for o in paid_orders:
+            if o.payment:
+                method = o.payment.method
+                payment_methods[method] = payment_methods.get(method, 0) + 1
+
+        # 가장 많이 팔린 메뉴 Top 3
+        menu_counter: Counter[str] = Counter()
+        for o in paid_orders:
+            for item in o.items:
+                menu_counter[item.name] += item.quantity
+        top_menu = menu_counter.most_common(3)
+
+        # 피크 시간대 분석 (로컬 기준)
+        hour_counter: Counter[int] = Counter()
+        for o in paid_orders:
+            if o.paid_at:
+                hour_counter[o.paid_at.hour] += 1
+        peak_hours = hour_counter.most_common()
+
+        return SalesAnalytics(
+            today_sales_amount=today_sales,
+            today_paid_orders_count=today_count,
+            payment_methods=payment_methods,
+            top_menu_items=top_menu,
+            peak_hours=peak_hours,
+        )
+
+

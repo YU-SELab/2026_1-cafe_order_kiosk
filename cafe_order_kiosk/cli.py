@@ -3,7 +3,7 @@ from __future__ import annotations
 import shlex
 from dataclasses import dataclass
 
-from cafe_order_kiosk.models import OrderStatus
+from cafe_order_kiosk.models import OrderStatus, OPTION_PRICES
 from cafe_order_kiosk.kiosk_store import KioskStore
 from cafe_order_kiosk.utils import format_money
 
@@ -45,6 +45,8 @@ def run_cli() -> int:
             handle_orders(store, args)
         elif command in {"결제", "pay"}:
             handle_pay(store, state, args)
+        elif command in {"통계", "stats"}:
+            handle_stats(store)
         else:
             print("알 수 없는 명령입니다. '도움말'을 입력하세요.")
     print("종료합니다.")
@@ -62,18 +64,58 @@ def print_help() -> None:
     print("\t주문 취소")
     print("\t주문목록 목록 [진행중|결제완료|취소]")
     print("\t결제 <방법> [금액]")
+    print("\t통계")
     print("\t도움말")
     print("\t종료")
 
 
 def handle_menu(store: KioskStore) -> None:
-    print("메뉴:")
-    for item in store.list_menu():
-        description = f" - {item.description}" if item.description else ""
-        print(
-            f"\t{item.id}. {item.name} ({item.category}) - {format_money(item.price)}"
-            f"{description}"
-        )
+    print("메뉴 목록:")
+    print("  * 세트 자동 할인: 음료(coffee, tea, juice) 1개 + 디저트/베이커리(bakery, dessert) 1개 동시 주문 시 세트당 500원 자동 할인!")
+
+    items = store.list_menu()
+    beverages: dict[str, list[MenuItem]] = {}
+    desserts: dict[str, list[MenuItem]] = {}
+    others: dict[str, list[MenuItem]] = {}
+
+    for item in items:
+        cat = item.category or "기타"
+        if cat in {"coffee", "tea", "juice"}:
+            beverages.setdefault(cat, []).append(item)
+        elif cat in {"bakery", "dessert"}:
+            desserts.setdefault(cat, []).append(item)
+        else:
+            others.setdefault(cat, []).append(item)
+
+    if beverages:
+        print("\n  [ 음료 (세트할인 대상) ]")
+        for cat_name in ["coffee", "tea", "juice"]:
+            if cat_name in beverages:
+                print(f"    * {cat_name.upper()}")
+                for item in beverages[cat_name]:
+                    desc = f" - {item.description}" if item.description else ""
+                    print(f"\t{item.id}. {item.name} - {format_money(item.price)}원{desc}")
+
+    if desserts:
+        print("\n  [ 디저트/베이커리 (세트할인 대상) ]")
+        for cat_name in ["bakery", "dessert"]:
+            if cat_name in desserts:
+                print(f"    * {cat_name.upper()}")
+                for item in desserts[cat_name]:
+                    desc = f" - {item.description}" if item.description else ""
+                    print(f"\t{item.id}. {item.name} - {format_money(item.price)}원{desc}")
+
+    if others:
+        print("\n  [ 기타 ]")
+        for cat_name, item_list in others.items():
+            print(f"    * {cat_name.upper()}")
+            for item in item_list:
+                desc = f" - {item.description}" if item.description else ""
+                print(f"\t{item.id}. {item.name} - {format_money(item.price)}원{desc}")
+
+    print("\n  추가 가능한 옵션:")
+    for opt, price in OPTION_PRICES.items():
+        print(f"    - {opt}: +{format_money(price)}원")
 
 
 def handle_order(store: KioskStore, state: CLIState, args: list[str]) -> None:
@@ -220,11 +262,20 @@ def print_order(order) -> None:
         return
 
     for idx, item in enumerate(order.items, start=1):
-        options = f" [{', '.join(item.options)}]" if item.options else ""
+        options_detail = []
+        for opt in item.options:
+            surch = OPTION_PRICES.get(opt.strip(), 0)
+            if surch > 0:
+                options_detail.append(f"{opt}(+{format_money(surch)})")
+            else:
+                options_detail.append(opt)
+        options = f" [{', '.join(options_detail)}]" if item.options else ""
         print(
             f"  {idx}. {item.name}{options} x{item.quantity}"
             f" - {format_money(item.line_total)}"
         )
+    if order.discount > 0:
+        print(f"  할인 (세트 할인): -{format_money(order.discount)}")
     print(f"합계: {format_money(order.total)}")
 
 
@@ -261,3 +312,41 @@ def format_status(status: OrderStatus) -> str:
         OrderStatus.CANCELED: "취소",
     }
     return status_map.get(status, status.value)
+
+
+def handle_stats(store: KioskStore) -> None:
+    stats = store.get_sales_analytics()
+
+    print("========================================")
+    print("            매출 통계 리포트            ")
+    print("========================================")
+
+    print("[ 오늘 매출 현황 ]")
+    print(f"  - 총 결제 주문 건수: {stats.today_paid_orders_count} 건")
+    print(f"  - 오늘 하루 매출액  : {format_money(stats.today_sales_amount)} 원")
+
+    print("\n[ 결제 수단별 건수 (누적) ]")
+    if not stats.payment_methods:
+        print("  - 내역 없음")
+    else:
+        for method, count in stats.payment_methods.items():
+            print(f"  - {method}: {count} 건")
+
+    print("\n[ 가장 많이 팔린 메뉴 Top 3 (누적) ]")
+    if not stats.top_menu_items:
+        print("  - 내역 없음")
+    else:
+        for idx, (name, qty) in enumerate(stats.top_menu_items, start=1):
+            print(f"  {idx}. {name} ({qty} 개)")
+
+    print("\n[ 피크 시간대 분석 (누적) ]")
+    if not stats.peak_hours:
+        print("  - 내역 없음")
+    else:
+        top_hour, top_count = stats.peak_hours[0]
+        print(f"  - 가장 주문이 많았던 시간: {top_hour:02d}시 ({top_count} 건)")
+        distribution = ", ".join(f"{h:02d}시({c}건)" for h, c in sorted(stats.peak_hours))
+        print(f"  - 시간대별 분포: {distribution}")
+
+    print("========================================")
+
