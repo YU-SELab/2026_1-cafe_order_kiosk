@@ -3,7 +3,7 @@ from __future__ import annotations
 import shlex
 from dataclasses import dataclass
 
-from cafe_order_kiosk.models import OrderStatus
+from cafe_order_kiosk.models import MenuItem, OrderStatus
 from cafe_order_kiosk.kiosk_store import KioskStore
 from cafe_order_kiosk.utils import format_money
 
@@ -11,6 +11,32 @@ from cafe_order_kiosk.utils import format_money
 @dataclass
 class CLIState:
     current_order_id: int | None = None
+
+
+@dataclass(frozen=True)
+class BaristaRecommendation:
+    menu_item: MenuItem
+    reason: str
+
+
+RECOMMENDATION_RULES = {
+    ("달달", "달달한", "단거", "달콤", "sweet"): (
+        5,
+        "달콤하고 부드러운 메뉴가 당길 때 잘 맞아요.",
+    ),
+    ("카페인적은", "카페인 적은", "저카페인", "디카페인", "잠", "밤"): (
+        6,
+        "카페인이 부담될 때는 따뜻한 허브티가 가장 편해요.",
+    ),
+    ("피곤", "피곤함", "졸림", "졸려", "tired"): (
+        4,
+        "피곤할 때는 진하고 차가운 콜드브루가 잘 어울려요.",
+    ),
+    ("공부", "공부용", "집중", "작업", "focus"): (
+        4,
+        "콜드브루는 오래 마시기 좋아서 집중할 때 잘 맞아요.",
+    ),
+}
 
 
 def run_cli() -> int:
@@ -39,6 +65,8 @@ def run_cli() -> int:
             print_help()
         elif command in {"메뉴", "menu"}:
             handle_menu(store)
+        elif command in {"추천", "recommend"}:
+            handle_recommend(store, args)
         elif command in {"주문", "order"}:
             handle_order(store, state, args)
         elif command in {"주문목록", "orders"}:
@@ -54,6 +82,7 @@ def run_cli() -> int:
 def print_help() -> None:
     print("명령어:")
     print("\t메뉴")
+    print("\t추천 <달달한|카페인 적은|피곤함|공부용>")
     print("\t주문 생성 [메모]")
     print("\t주문 선택 <주문_id>")
     print("\t주문 추가 <메뉴_id> <수량> [옵션]")
@@ -74,6 +103,48 @@ def handle_menu(store: KioskStore) -> None:
             f"\t{item.id}. {item.name} ({item.category}) - {format_money(item.price)}"
             f"{description}"
         )
+
+
+def handle_recommend(store: KioskStore, args: list[str]) -> None:
+    if not args:
+        print("사용법: 추천 <달달한|카페인 적은|피곤함|공부용>")
+        return
+
+    recommendation = get_barista_recommendation(store, args)
+    if recommendation is None:
+        print(
+            "추천 키워드를 찾지 못했어요. "
+            "달달한, 카페인 적은, 피곤함, 공부용 중에서 골라주세요."
+        )
+        return
+
+    item = recommendation.menu_item
+    order_example = f"주문 추가 {item.id} 1"
+
+    print("바리스타 추천:")
+    print(f"\t{item.name} - {format_money(item.price)}")
+    print(f"\t{recommendation.reason}")
+    print(f"\t주문 예시: {order_example}")
+
+
+def get_barista_recommendation(
+    store: KioskStore, keywords: list[str]
+) -> BaristaRecommendation | None:
+    normalized = " ".join(keywords).strip().lower()
+    compact = normalized.replace(" ", "")
+
+    for aliases, recommendation in RECOMMENDATION_RULES.items():
+        menu_item_id, reason = recommendation
+        if any(
+            alias in normalized or alias.replace(" ", "") in compact
+            for alias in aliases
+        ):
+            menu_item = store.get_menu_item(menu_item_id)
+            if menu_item is None or not menu_item.is_available:
+                return None
+            return BaristaRecommendation(menu_item, reason)
+
+    return None
 
 
 def handle_order(store: KioskStore, state: CLIState, args: list[str]) -> None:
