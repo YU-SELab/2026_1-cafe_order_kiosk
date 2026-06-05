@@ -45,6 +45,11 @@ flowchart LR
 python -m cafe_order_kiosk
 ```
 
+안될 시 다음으로 실행
+```bash
+python -m cafe_order_kiosk.main
+```
+
 실행 후 `키오스크>` 프롬프트에서 명령어를 입력합니다.
 
 ```text
