@@ -143,12 +143,11 @@ def handle_recommend(store: KioskStore, args: list[str]) -> None:
         return
 
     item = recommendation.menu_item
-    order_example = f"주문 추가 {item.id} 1"
-
-    print("바리스타 추천:")
-    print(f"\t{item.name} - {format_money(item.price)}")
-    print(f"\t{recommendation.reason}")
-    print(f"\t주문 예시: {order_example}")
+    print_recommendation_card(
+        title="바리스타 추천",
+        recommendation=recommendation,
+        lines=[f"주문 예시: 주문 추가 {item.id} 1"],
+    )
 
 
 def handle_create_recommend_order(
@@ -171,10 +170,16 @@ def handle_create_recommend_order(
     state.current_order_id = order_id
     item = recommendation.menu_item
 
-    print(f"주문 #{order_id}를 생성했습니다.")
-    print("추천메뉴를 바로 주문에 담아드릴게요.")
-    print(f"{item.name} 1개가 주문에 추가되었습니다.")
-    print(f"\t{recommendation.reason}")
+    print_recommendation_card(
+        title="추천 주문 생성",
+        recommendation=recommendation,
+        lines=[
+            f"주문 번호: #{order_id}",
+            "추천메뉴를 바로 주문에 담아드릴게요.",
+            f"추가 완료: {item.name} x1",
+            "다음 단계: 주문 조회 또는 결제 카드",
+        ],
+    )
 
 
 def get_barista_recommendation(
@@ -207,6 +212,21 @@ def create_order_with_barista_recommendation(
     order = store.create_order()
     store.add_item(order.id, recommendation.menu_item.id, quantity=1)
     return order.id, recommendation
+
+
+def print_recommendation_card(
+    title: str, recommendation: BaristaRecommendation, lines: list[str]
+) -> None:
+    item = recommendation.menu_item
+    print("========================================")
+    print(f" {title}")
+    print("----------------------------------------")
+    print(f" 메뉴: {item.name}")
+    print(f" 가격: {format_money(item.price)}")
+    print(f" 이유: {recommendation.reason}")
+    for line in lines:
+        print(f" {line}")
+    print("========================================")
 
 
 def matches_recommendation_alias(alias: str, normalized: str, compact: str) -> bool:
