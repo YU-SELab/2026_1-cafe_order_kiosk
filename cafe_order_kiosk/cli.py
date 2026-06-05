@@ -87,6 +87,8 @@ def run_cli() -> int:
             handle_menu(store)
         elif command in {"추천", "recommend"}:
             handle_recommend(store, args)
+        elif command in {"추천주문생성", "recommend-new-order"}:
+            handle_create_recommend_order(store, state, args)
         elif command in {"주문", "order"}:
             handle_order(store, state, args)
         elif command in {"주문목록", "orders"}:
@@ -103,6 +105,7 @@ def print_help() -> None:
     print("명령어:")
     print("\t메뉴")
     print("\t추천 <달달한|카페인 적은|피곤함|공부용|상큼한|빵|간식|디저트|라떼>")
+    print("\t추천주문생성 <달달한|카페인 적은|피곤함|공부용|상큼한|빵|간식|디저트|라떼>")
     print("\t주문 생성 [메모]")
     print("\t주문 선택 <주문_id>")
     print("\t주문 추가 <메뉴_id> <수량> [옵션]")
@@ -148,6 +151,32 @@ def handle_recommend(store: KioskStore, args: list[str]) -> None:
     print(f"\t주문 예시: {order_example}")
 
 
+def handle_create_recommend_order(
+    store: KioskStore, state: CLIState, args: list[str]
+) -> None:
+    if not args:
+        print("사용법: 추천주문생성 <달달한|카페인 적은|피곤함|공부용|상큼한|빵|간식|디저트|라떼>")
+        return
+
+    result = create_order_with_barista_recommendation(store, args)
+    if result is None:
+        print(
+            "추천 키워드를 찾지 못했어요. "
+            "달달한, 카페인 적은, 피곤함, 공부용, 상큼한, 빵, 간식, "
+            "디저트, 라떼 중에서 골라주세요."
+        )
+        return
+
+    order_id, recommendation = result
+    state.current_order_id = order_id
+    item = recommendation.menu_item
+
+    print(f"주문 #{order_id}를 생성했습니다.")
+    print("추천메뉴를 바로 주문에 담아드릴게요.")
+    print(f"{item.name} 1개가 주문에 추가되었습니다.")
+    print(f"\t{recommendation.reason}")
+
+
 def get_barista_recommendation(
     store: KioskStore, keywords: list[str]
 ) -> BaristaRecommendation | None:
@@ -166,6 +195,18 @@ def get_barista_recommendation(
             return BaristaRecommendation(menu_item, reason)
 
     return None
+
+
+def create_order_with_barista_recommendation(
+    store: KioskStore, keywords: list[str]
+) -> tuple[int, BaristaRecommendation] | None:
+    recommendation = get_barista_recommendation(store, keywords)
+    if recommendation is None:
+        return None
+
+    order = store.create_order()
+    store.add_item(order.id, recommendation.menu_item.id, quantity=1)
+    return order.id, recommendation
 
 
 def matches_recommendation_alias(alias: str, normalized: str, compact: str) -> bool:

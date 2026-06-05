@@ -1,4 +1,7 @@
-from cafe_order_kiosk.cli import get_barista_recommendation
+from cafe_order_kiosk.cli import (
+    create_order_with_barista_recommendation,
+    get_barista_recommendation,
+)
 from cafe_order_kiosk.kiosk_store import KioskStore
 
 
@@ -96,3 +99,26 @@ def test_recommend_less_sweet_keyword_returns_none() -> None:
     recommendation = get_barista_recommendation(store, ["덜달달한"])
 
     assert recommendation is None
+
+
+def test_create_order_with_recommendation_adds_menu_item() -> None:
+    store = KioskStore.with_default_menu()
+
+    result = create_order_with_barista_recommendation(store, ["피곤함"])
+
+    assert result is not None
+    order_id, recommendation = result
+    order = store.get_order(order_id)
+    assert recommendation.menu_item.name == "Cold Brew"
+    assert order is not None
+    assert order.items[0].name == "Cold Brew"
+    assert order.total == 4500
+
+
+def test_create_order_with_unknown_recommendation_returns_none() -> None:
+    store = KioskStore.with_default_menu()
+
+    result = create_order_with_barista_recommendation(store, ["매운맛"])
+
+    assert result is None
+    assert store.list_orders() == []
