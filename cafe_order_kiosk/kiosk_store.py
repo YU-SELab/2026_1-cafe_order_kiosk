@@ -105,14 +105,16 @@ class KioskStore:
         order.canceled_at = utc_now()
         return order
 
-    def pay_order(self, order_id: int, method: str, amount: int) -> Order:
+    def pay_order(self, order_id: int, method: str, amount: int, use_point: int = 0) -> Order:
         order = self._require_order(order_id)
         if order.status is not OrderStatus.OPEN:
             raise ValueError("Order is not open")
         if not order.items:
             raise ValueError("Order has no items")
-        if amount != order.total:
-            raise ValueError("Payment amount does not match total")
+        if use_point < 0:       #사용 포인트가 0 미만이라면 에러
+            raise ValueError("Order is not open")
+        if (amount+use_point) != order.total:   #총합을 amount에서 amount+use_point로 수정
+            raise ValueError("Payment amount+use_point does not match total")
 
         order.status = OrderStatus.PAID
         order.paid_at = utc_now()

@@ -41,6 +41,7 @@ class Payment:
     method: str
     amount: int
     paid_at: datetime
+    use_point: int=0    #사용 포인트 추가
 
 
 @dataclass
