@@ -28,4 +28,9 @@ def test_recommend_unknown_keyword_returns_none() -> None:
     assert recommendation is None
 
 
+def test_recommend_negated_keyword_returns_none() -> None:
+    store = KioskStore.with_default_menu()
 
+    recommendation = get_barista_recommendation(store, ["안달달한"])
+
+    assert recommendation is None

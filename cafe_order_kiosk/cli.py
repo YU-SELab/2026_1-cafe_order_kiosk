@@ -136,7 +136,7 @@ def get_barista_recommendation(
     for aliases, recommendation in RECOMMENDATION_RULES.items():
         menu_item_id, reason = recommendation
         if any(
-            alias in normalized or alias.replace(" ", "") in compact
+            matches_recommendation_alias(alias, normalized, compact)
             for alias in aliases
         ):
             menu_item = store.get_menu_item(menu_item_id)
@@ -145,6 +145,13 @@ def get_barista_recommendation(
             return BaristaRecommendation(menu_item, reason)
 
     return None
+
+
+def matches_recommendation_alias(alias: str, normalized: str, compact: str) -> bool:
+    compact_alias = alias.replace(" ", "")
+    if f"안{compact_alias}" in compact:
+        return False
+    return alias in normalized or compact_alias in compact
 
 
 def handle_order(store: KioskStore, state: CLIState, args: list[str]) -> None:
