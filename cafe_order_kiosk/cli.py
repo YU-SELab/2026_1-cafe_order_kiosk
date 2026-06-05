@@ -201,6 +201,20 @@ def handle_pay(store: KioskStore, state: CLIState, args: list[str]) -> None:
         return
     if amount is None:
         amount = order.total
+    # 사용자가 포장을 선택하면 환경부담금 300원을 최종 결제 금액에 추가합니다.
+    print("\n--- [신규 기능] 식사 장소 선택 ---")
+    print("1. 매장 식사 (정가)")
+    print("2. 포장하기 (일회용 컵 보증금 +300원 추가)")
+    
+    packing_choice = input("번호를 선택하세요: ").strip()
+    if packing_choice == "2":
+        amount += 300
+        print("-> 포장이 선택되었습니다. 환경부담금 300원이 최종 결제 금액에 추가됩니다.")
+    else:
+        print("-> 매장 식사가 선택되었습니다.")
+
+    try:
+        store.pay_order(order.id, method, amount)
 
     try:
         store.pay_order(order.id, method, amount)
