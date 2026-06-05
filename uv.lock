@@ -213,6 +213,7 @@ dev = [
     { name = "jupyterlab" },
     { name = "matplotlib" },
     { name = "notebook" },
+    { name = "pytest" },
 ]
 test = [
     { name = "httpx" },
@@ -231,6 +232,7 @@ dev = [
     { name = "jupyterlab", specifier = ">=4.4.10" },
     { name = "matplotlib", specifier = ">=3.10.8" },
     { name = "notebook", specifier = ">=7.4.7" },
+    { name = "pytest", specifier = ">=9.0.3" },
 ]
 test = [
     { name = "httpx", specifier = ">=0.27.0" },
