@@ -21,6 +21,9 @@ class MenuItem:
     category: str | None = None
     description: str | None = None
     is_available: bool = True
+    caffeine: int = 0  
+    calories: int = 0  
+    sugar: int = 0     
 
 
 @dataclass

@@ -6,16 +6,16 @@ from cafe_order_kiosk.models import MenuItem, Order, OrderItem, OrderStatus, Pay
 from cafe_order_kiosk.utils import utc_now
 
 DEFAULT_MENU: tuple[MenuItem, ...] = (
-    MenuItem(id=1, name="Americano", price=3500, category="coffee"),
-    MenuItem(id=2, name="Latte", price=4000, category="coffee"),
-    MenuItem(id=3, name="Cappuccino", price=4200, category="coffee"),
-    MenuItem(id=4, name="Cold Brew", price=4500, category="coffee"),
-    MenuItem(id=5, name="Matcha Latte", price=4800, category="tea"),
-    MenuItem(id=6, name="Chamomile Tea", price=3800, category="tea"),
-    MenuItem(id=7, name="Lemonade", price=4200, category="juice"),
-    MenuItem(id=8, name="Butter Croissant", price=3500, category="bakery"),
-    MenuItem(id=9, name="Blueberry Muffin", price=3200, category="bakery"),
-    MenuItem(id=10, name="Cheesecake", price=5200, category="dessert"),
+    MenuItem(id=1, name="Americano", price=3500, category="coffee", caffeine=200, calories=10, sugar=0),
+    MenuItem(id=2, name="Latte", price=4000, category="coffee", caffeine=190, calories=15, sugar=5),
+    MenuItem(id=3, name="Cappuccino", price=4200, category="coffee", caffeine=195, calories=130, sugar=10),
+    MenuItem(id=4, name="Cold Brew", price=4500, category="coffee", caffeine=210, calories=10, sugar=0),
+    MenuItem(id=5, name="Matcha Latte", price=4800, category="tea", caffeine=60, calories=250, sugar=15),
+    MenuItem(id=6, name="Chamomile Tea", price=3800, category="tea", caffeine=0, calories=0, sugar=0),
+    MenuItem(id=7, name="Lemonade", price=4200, category="juice", caffeine=0, calories=150, sugar=20),
+    MenuItem(id=8, name="Butter Croissant", price=3500, category="bakery", caffeine=0, calories=320, sugar=20),
+    MenuItem(id=9, name="Blueberry Muffin", price=3200, category="bakery", caffeine=0, calories=380, sugar=25),
+    MenuItem(id=10, name="Cheesecake", price=5200, category="dessert", caffeine=0, calories=450, sugar=15),
 )
 
 

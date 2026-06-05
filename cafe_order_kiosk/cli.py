@@ -70,8 +70,10 @@ def handle_menu(store: KioskStore) -> None:
     print("메뉴:")
     for item in store.list_menu():
         description = f" - {item.description}" if item.description else ""
+        nutrition = f" [카페인: {item.caffeine}mg | 칼로리: {item.calories}kcal | 당류: {item.sugar}g]"
         print(
             f"\t{item.id}. {item.name} ({item.category}) - {format_money(item.price)}"
+            f"{nutrition}"
             f"{description}"
         )
 
