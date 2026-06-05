@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import os
 import shlex
 from dataclasses import dataclass
+from datetime import datetime
 
 from cafe_order_kiosk.models import OrderStatus
 from cafe_order_kiosk.kiosk_store import KioskStore
@@ -60,6 +62,7 @@ def print_help() -> None:
     print("\t주문 삭제 <라인번호>")
     print("\t주문 조회")
     print("\t주문 취소")
+    print("\t주문 영수증 [저장]")
     print("\t주문목록 목록 [진행중|결제완료|취소]")
     print("\t결제 <방법> [금액]")
     print("\t도움말")
@@ -71,14 +74,14 @@ def handle_menu(store: KioskStore) -> None:
     for item in store.list_menu():
         description = f" - {item.description}" if item.description else ""
         print(
-            f"\t{item.id}. {item.name} ({item.category}) - {format_money(item.price)}"
+            f"\t{item.id}  {item.name} ({item.category}) - {format_money(item.price)}"
             f"{description}"
         )
 
 
 def handle_order(store: KioskStore, state: CLIState, args: list[str]) -> None:
     if not args:
-        print("주문 명령어: 생성, 선택, 추가, 삭제, 조회, 취소")
+        print("주문 명령어: 생성, 선택, 추가, 삭제, 조회, 취소, 영수증")
         return
 
     action, tail = args[0], args[1:]
@@ -154,6 +157,23 @@ def handle_order(store: KioskStore, state: CLIState, args: list[str]) -> None:
             print(str(exc))
             return
         print(f"주문 #{order.id}가 취소되었습니다.")
+    elif action in {"영수증", "receipt"}:
+        if state.current_order_id is None:
+            print("선택된 주문이 없습니다. 먼저 '주문 생성'을 사용하세요.")
+            return
+        order = store.get_order(state.current_order_id)
+        if order is None:
+            print("주문을 찾을 수 없습니다.")
+            return
+        text = build_receipt(order)
+        print(text)
+        if tail and tail[0] in {"저장", "save"}:
+            os.makedirs("receipts", exist_ok=True)
+            stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+            path = os.path.join("receipts", f"receipt_{order.id}_{stamp}.txt")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(text)
+            print(f"영수증을 저장했습니다 → {path}")
     else:
         print("알 수 없는 주문 명령어입니다.")
 
@@ -222,7 +242,7 @@ def print_order(order) -> None:
     for idx, item in enumerate(order.items, start=1):
         options = f" [{', '.join(item.options)}]" if item.options else ""
         print(
-            f"  {idx}. {item.name}{options} x{item.quantity}"
+            f"  {idx}  {item.name}{options} x{item.quantity}"
             f" - {format_money(item.line_total)}"
         )
     print(f"합계: {format_money(order.total)}")
@@ -254,6 +274,7 @@ def parse_status(raw: str) -> OrderStatus | None:
         print("잘못된 상태입니다. 진행중, 결제완료, 취소 중에서 선택하세요.")
     return status
 
+
 def format_status(status: OrderStatus) -> str:
     status_map = {
         OrderStatus.OPEN: "진행중",
@@ -261,3 +282,46 @@ def format_status(status: OrderStatus) -> str:
         OrderStatus.CANCELED: "취소",
     }
     return status_map.get(status, status.value)
+
+
+def build_receipt(order) -> str:
+    width = 40
+
+    def row(left: str, right: str) -> str:
+        space = width - len(left) - len(right)
+        return left + " " * max(1, space) + right
+
+    lines = []
+    lines.append("Cafe Order Kiosk".center(width))
+    lines.append("=" * width)
+    lines.append(f"주문번호 : #{order.id}")
+    lines.append(f"주문시각 : {order.created_at.strftime('%Y-%m-%d %H:%M:%S')}")
+    if order.note:
+        lines.append(f"메모     : {order.note}")
+    lines.append("-" * width)
+
+    if not order.items:
+        lines.append("(주문 항목이 없습니다)")
+    else:
+        for idx, item in enumerate(order.items, start=1):
+            opt = f" [{', '.join(item.options)}]" if item.options else ""
+            lines.append(f"{idx}. {item.name}{opt}")
+            unit = f"{format_money(item.unit_price)} x {item.quantity}"
+            lines.append(row("   " + unit, format_money(item.line_total)))
+
+    lines.append("-" * width)
+    lines.append(row("합계", format_money(order.total)))
+
+    if order.status is OrderStatus.PAID and order.payment is not None:
+        lines.append(row("결제수단", order.payment.method))
+        lines.append(row("결제금액", format_money(order.payment.amount)))
+        if order.paid_at:
+            lines.append(f"결제시각 : {order.paid_at.strftime('%Y-%m-%d %H:%M:%S')}")
+    elif order.status is OrderStatus.CANCELED:
+        lines.append("** 취소된 주문 **")
+    else:
+        lines.append("** 미결제 (진행중) **")
+
+    lines.append("=" * width)
+    lines.append("이용해 주셔서 감사합니다".center(width))
+    return "\n".join(lines)
