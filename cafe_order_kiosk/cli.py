@@ -61,7 +61,7 @@ def print_help() -> None:
     print("\t주문 조회")
     print("\t주문 취소")
     print("\t주문목록 목록 [진행중|결제완료|취소]")
-    print("\t결제 <방법> [금액]")
+    print("\t결제 (<방법> [금액])")
     print("\t도움말")
     print("\t종료")
 
@@ -184,31 +184,59 @@ def handle_pay(store: KioskStore, state: CLIState, args: list[str]) -> None:
     if state.current_order_id is None:
         print("선택된 주문이 없습니다. 먼저 '주문 생성'을 사용하세요.")
         return
-    if not args:
-        print("사용법: 결제 <방법> [금액]")
+   
+ 
+
+def handle_pay(store: KioskStore, state: CLIState, args: list[str]) -> None:
+    if state.current_order_id is None:
+        print("선택된 주문이 없습니다. 먼저 '주문 생성'을 사용하세요.")
         return
 
-    method = args[0]
-    amount = None
-    if len(args) > 1:
-        amount = parse_int_arg(args[1:2], "amount")
-        if amount is None:
-            return
+   
+    pay_methods = {"현금", "A카드", "B카드", "C카드", "카드"} #결제 수단 목록 추가
 
+    if not args:
+        while True: # 명령어에 결제 수단이 없으면 올바른 값이 들어올 때까지 무한 반복 질문
+            print("결제 수단을 입력해주세요 (현금, A카드, B카드, C카드, 카드):")
+            method = input("방법> ").strip()
+            
+            if not method:
+                print("입력이 취소되었습니다.")
+                return
+            
+            if method in pay_methods:
+                break  
+            print("잘못된 입력입니다. 지정된 결제 수단 중 하나를 다시 입력해주세요.\n")
+        amount = None
+    else:
+        method = args[0]
+        if method not in pay_methods:
+            print(f"지원하지 않는 결제 수단입니다. (가능: 현금, A카드, B카드, C카드, 카드)")
+            return
+        amount = parse_int_arg(args[1:2], "amount") if len(args) > 1 else None
+    # 주문 정보를 가져오고, 할인된 최종 결제 금액을 계산
     order = store.get_order(state.current_order_id)
     if order is None:
         print("주문을 찾을 수 없습니다.")
         return
-    if amount is None:
-        amount = order.total
 
+    expected_amount = store.get_discounted_amount(order.total, method)
+    
+    if amount is None:
+        amount = expected_amount
+      
     try:
         store.pay_order(order.id, method, amount)
     except ValueError as exc:
         print(str(exc))
         return
-
+    
+    #결제 완료 문구와 결제금액 출력
     print(f"주문 #{order.id} 결제 완료 ({method}).")
+    if expected_amount < order.total:
+        print(f"{format_money(order.total - expected_amount)}원 할인. 최종 결제: {format_money(expected_amount)}원")
+    else:
+        print(f"최종 결제: {format_money(expected_amount)}원")
 
 
 def print_order(order) -> None:

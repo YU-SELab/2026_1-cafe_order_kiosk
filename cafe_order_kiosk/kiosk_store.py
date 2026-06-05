@@ -111,8 +111,10 @@ class KioskStore:
             raise ValueError("Order is not open")
         if not order.items:
             raise ValueError("Order has no items")
-        if amount != order.total:
-            raise ValueError("Payment amount does not match total")
+        expected_amount = self.get_discounted_amount(order.total, method)    # 할인이 적용된 최종 금액을 계산하고, 입력된 금액과 일치하는지 검증
+        if amount != expected_amount:
+            raise ValueError(f"결제 금액 불일치 (할인 적용 최종 금액: {expected_amount}원)")
+
 
         order.status = OrderStatus.PAID
         order.paid_at = utc_now()
@@ -124,3 +126,12 @@ class KioskStore:
         if order is None:
             raise ValueError("Order not found")
         return order
+    
+    def get_discounted_amount(self, total: int, method: str) -> int: #할인 함수 추가
+        if method == "현금":
+           
+            return int((total * 0.90) // 100) * 100 # 현금: 10% 할인 후 100원 단위로 내림
+        
+        discount_rates = {"A카드": 0.10, "B카드": 0.07, "C카드": 0.05} # 카드 결제: 지정된 카드별로 할인율 적용
+        rate = discount_rates.get(method, 0.0)
+        return int(total * (1 - rate))
