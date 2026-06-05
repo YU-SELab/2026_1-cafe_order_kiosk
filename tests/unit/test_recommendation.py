@@ -20,6 +20,33 @@ def test_recommend_low_caffeine_handles_spaced_keyword() -> None:
     assert recommendation.menu_item.name == "Chamomile Tea"
 
 
+def test_recommend_refreshing_menu() -> None:
+    store = KioskStore.with_default_menu()
+
+    recommendation = get_barista_recommendation(store, ["상큼한"])
+
+    assert recommendation is not None
+    assert recommendation.menu_item.name == "Lemonade"
+
+
+def test_recommend_dessert_menu() -> None:
+    store = KioskStore.with_default_menu()
+
+    recommendation = get_barista_recommendation(store, ["디저트"])
+
+    assert recommendation is not None
+    assert recommendation.menu_item.name == "Cheesecake"
+
+
+def test_recommend_soft_coffee_handles_spaced_keyword() -> None:
+    store = KioskStore.with_default_menu()
+
+    recommendation = get_barista_recommendation(store, ["부드러운", "커피"])
+
+    assert recommendation is not None
+    assert recommendation.menu_item.name == "Latte"
+
+
 def test_recommend_unknown_keyword_returns_none() -> None:
     store = KioskStore.with_default_menu()
 
