@@ -15,10 +15,13 @@ class CLIState:
 
 @dataclass(frozen=True)
 class BaristaRecommendation:
+    """추천된 메뉴와 사용자에게 보여줄 추천 이유를 함께 담습니다."""
+
     menu_item: MenuItem
     reason: str
 
 
+# 각 키워드 묶음은 추천할 메뉴 id와 추천 이유로 연결됩니다.
 RECOMMENDATION_RULES = {
     ("달달", "달달한", "단거", "달콤", "sweet"): (
         5,
@@ -129,6 +132,8 @@ def handle_menu(store: KioskStore) -> None:
 
 
 def handle_recommend(store: KioskStore, args: list[str]) -> None:
+    """추천 키워드에 맞는 메뉴를 찾아 CLI에 출력합니다."""
+
     if not args:
         print("사용법: 추천 <달달한|카페인 적은|피곤함|공부용|상큼한|빵|간식|디저트|라떼>")
         return
@@ -153,6 +158,8 @@ def handle_recommend(store: KioskStore, args: list[str]) -> None:
 def handle_create_recommend_order(
     store: KioskStore, state: CLIState, args: list[str]
 ) -> None:
+    """추천 메뉴로 새 주문을 만들고 현재 주문으로 선택합니다."""
+
     if not args:
         print("사용법: 추천주문생성 <달달한|카페인 적은|피곤함|공부용|상큼한|빵|간식|디저트|라떼>")
         return
@@ -167,6 +174,7 @@ def handle_create_recommend_order(
         return
 
     order_id, recommendation = result
+    # 새로 만든 주문을 이후 조회/결제 명령의 대상 주문으로 사용합니다.
     state.current_order_id = order_id
     item = recommendation.menu_item
 
@@ -185,6 +193,8 @@ def handle_create_recommend_order(
 def get_barista_recommendation(
     store: KioskStore, keywords: list[str]
 ) -> BaristaRecommendation | None:
+    """입력 키워드에 맞는 바리스타 추천을 반환합니다."""
+
     normalized = " ".join(keywords).strip().lower()
     compact = normalized.replace(" ", "")
 
@@ -205,10 +215,13 @@ def get_barista_recommendation(
 def create_order_with_barista_recommendation(
     store: KioskStore, keywords: list[str]
 ) -> tuple[int, BaristaRecommendation] | None:
+    """추천 메뉴를 찾은 뒤 새 주문을 생성해 메뉴 1개를 담습니다."""
+
     recommendation = get_barista_recommendation(store, keywords)
     if recommendation is None:
         return None
 
+    # 추천이 없으면 주문을 만들지 않고, 추천이 있을 때만 주문 상태를 변경합니다.
     order = store.create_order()
     store.add_item(order.id, recommendation.menu_item.id, quantity=1)
     return order.id, recommendation
@@ -217,6 +230,8 @@ def create_order_with_barista_recommendation(
 def print_recommendation_card(
     title: str, recommendation: BaristaRecommendation, lines: list[str]
 ) -> None:
+    """추천 결과를 터미널에서 읽기 쉬운 카드 형태로 출력합니다."""
+
     item = recommendation.menu_item
     print("========================================")
     print(f" {title}")
@@ -230,8 +245,11 @@ def print_recommendation_card(
 
 
 def matches_recommendation_alias(alias: str, normalized: str, compact: str) -> bool:
+    """추천 키워드가 입력에 포함되어 있는지 확인합니다."""
+
     compact_alias = alias.replace(" ", "")
     blocked_prefixes = ("안", "덜", "덜한", "덜하고", "별로")
+    # "안달달한", "덜달달한"처럼 반대 의미가 붙은 표현은 추천에서 제외합니다.
     if any(f"{prefix}{compact_alias}" in compact for prefix in blocked_prefixes):
         return False
     return alias in normalized or compact_alias in compact
