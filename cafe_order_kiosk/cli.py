@@ -24,11 +24,11 @@ RECOMMENDATION_RULES = {
         5,
         "달콤하고 부드러운 메뉴가 당길 때 잘 맞아요.",
     ),
-    ("카페인적은", "카페인 적은", "저카페인", "디카페인", "잠", "밤"): (
+    ("카페인적은", "카페인 적은", "저카페인", "디카페인", "밤에", "자기 전"): (
         6,
         "카페인이 부담될 때는 따뜻한 허브티가 가장 편해요.",
     ),
-    ("피곤", "피곤함", "졸림", "졸려", "tired"): (
+    ("피곤", "피곤함", "졸림", "졸려", "잠와", "잠온다", "밤샘", "tired"): (
         4,
         "피곤할 때는 진하고 차가운 콜드브루가 잘 어울려요.",
     ),
@@ -170,7 +170,8 @@ def get_barista_recommendation(
 
 def matches_recommendation_alias(alias: str, normalized: str, compact: str) -> bool:
     compact_alias = alias.replace(" ", "")
-    if f"안{compact_alias}" in compact:
+    blocked_prefixes = ("안", "덜", "덜한", "덜하고", "별로")
+    if any(f"{prefix}{compact_alias}" in compact for prefix in blocked_prefixes):
         return False
     return alias in normalized or compact_alias in compact
 

@@ -11,10 +11,37 @@ def test_recommend_tired_returns_available_menu() -> None:
     assert recommendation.menu_item.name == "Cold Brew"
 
 
+def test_recommend_sleepy_returns_tired_menu() -> None:
+    store = KioskStore.with_default_menu()
+
+    recommendation = get_barista_recommendation(store, ["잠와"])
+
+    assert recommendation is not None
+    assert recommendation.menu_item.name == "Cold Brew"
+
+
+def test_recommend_all_nighter_returns_tired_menu() -> None:
+    store = KioskStore.with_default_menu()
+
+    recommendation = get_barista_recommendation(store, ["밤샘"])
+
+    assert recommendation is not None
+    assert recommendation.menu_item.name == "Cold Brew"
+
+
 def test_recommend_low_caffeine_handles_spaced_keyword() -> None:
     store = KioskStore.with_default_menu()
 
     recommendation = get_barista_recommendation(store, ["카페인", "적은"])
+
+    assert recommendation is not None
+    assert recommendation.menu_item.name == "Chamomile Tea"
+
+
+def test_recommend_night_returns_low_caffeine_menu() -> None:
+    store = KioskStore.with_default_menu()
+
+    recommendation = get_barista_recommendation(store, ["밤에"])
 
     assert recommendation is not None
     assert recommendation.menu_item.name == "Chamomile Tea"
@@ -59,5 +86,13 @@ def test_recommend_negated_keyword_returns_none() -> None:
     store = KioskStore.with_default_menu()
 
     recommendation = get_barista_recommendation(store, ["안달달한"])
+
+    assert recommendation is None
+
+
+def test_recommend_less_sweet_keyword_returns_none() -> None:
+    store = KioskStore.with_default_menu()
+
+    recommendation = get_barista_recommendation(store, ["덜달달한"])
 
     assert recommendation is None
