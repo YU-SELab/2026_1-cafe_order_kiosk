@@ -1,7 +1,7 @@
-from __future__ import annotations
+﻿from __future__ import annotations
 
 import shlex
-from dataclasses import dataclass
+from dataclasses import dataclass, field #field 추가
 
 from cafe_order_kiosk.models import OrderStatus
 from cafe_order_kiosk.kiosk_store import KioskStore
@@ -11,6 +11,7 @@ from cafe_order_kiosk.utils import format_money
 @dataclass
 class CLIState:
     current_order_id: int | None = None
+    points_store: dict[str,int]=field(default_factory=dict)#포인트 적립을 위한 공간 추가
 
 
 def run_cli() -> int:
@@ -45,6 +46,11 @@ def run_cli() -> int:
             handle_orders(store, args)
         elif command in {"결제", "pay"}:
             handle_pay(store, state, args)
+        
+        #포인트 확인 분기 추가
+        elif command in {"포인트", "point"}:
+            handle_check_points(store,state,args) 
+        
         else:
             print("알 수 없는 명령입니다. '도움말'을 입력하세요.")
     print("종료합니다.")
@@ -62,6 +68,7 @@ def print_help() -> None:
     print("\t주문 취소")
     print("\t주문목록 목록 [진행중|결제완료|취소]")
     print("\t결제 <방법> [금액]")
+    print("\t포인트 조회")#포인트 조회 도움말 추가
     print("\t도움말")
     print("\t종료")
 
@@ -209,6 +216,7 @@ def handle_pay(store: KioskStore, state: CLIState, args: list[str]) -> None:
         return
 
     print(f"주문 #{order.id} 결제 완료 ({method}).")
+    handle_points(state,amount)#결제 후 포인트 적립을 위해 추가
 
 
 def print_order(order) -> None:
@@ -261,3 +269,65 @@ def format_status(status: OrderStatus) -> str:
         OrderStatus.CANCELED: "취소",
     }
     return status_map.get(status, status.value)
+
+#포인트 적립
+POINT=0.05 #포인트 적립은 결제금액의 5%
+
+#포인트 적립 의사 선택
+def handle_points(state: CLIState, paid_amount: int)->None:
+    print("적립하시겠습니까?")
+    print(" 1. 예 ")
+    print(" 2. 아니요")
+
+    while True:
+        try: 
+            choice = input("선택> ").strip()
+        except (EOFError, KeyboardInterrupt): #예상치 못한 입력에 대한 예외처리
+            print()
+            return 
+
+        if choice == "1": #1번 선택시 포인트 적립
+            accumulate_points(state, paid_amount)
+            return
+        elif choice == "2": #2번 선택시 메인화면으로 복귀
+            print("메인화면으로 돌아갑니다.")
+            return
+        else:
+            print("1 또는 2를 입력해주세요.")
+
+#전화번호에 대한 포인트 적립
+def accumulate_points(state: CLIState, paid_amount: int) -> None:
+    while True:
+        try:
+            phone = input("전화번호 입력> ").strip()
+        except (EOFError, KeyboardInterrupt):
+            print()
+            return
+
+        if not phone:
+            print("전화번호를 입력해주세요.")
+            continue
+
+        earned = int(paid_amount * POINT) #결제금액 X 5%
+        state.points_store[phone] = state.points_store.get(phone, 0) + earned #저장된 전화번호에 포인트 적립
+        total = state.points_store[phone]
+        print(f"[{phone}] {earned}포인트 적립이 되었습니다. (누적: {total}포인트)")
+        return  
+
+#포인트 조회
+def handle_check_points(store: KioskStore, state: CLIState, args: list[str]) -> None:
+    #전화번호 입력
+        try: 
+            phone = input("전화번호를 입력해주세요> ").strip()
+        except (EOFError, KeyboardInterrupt): #예상치 못한 입력에 대한 예외처리
+            print()
+            return
+        if not phone:
+            print("전화번호를 입력해주세요.")
+            return
+
+        total = state.points_store.get(phone, 0)
+        if total == 0:
+            print(f"[{phone}] 적립된 포인트가 없습니다.")
+        else:
+            print(f"[{phone}] 누적 포인트: {total}포인트")
