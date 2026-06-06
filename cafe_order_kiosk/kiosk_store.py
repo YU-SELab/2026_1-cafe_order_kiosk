@@ -39,6 +39,7 @@ class KioskStore:
         return self._menu.get(menu_item_id)
 
     def create_order(self, note: str | None = None) -> Order:
+        """새로운 주문 객체를 생성하고 내부 저장소에 등록합니다."""
         order_id = self._next_order_id
         self._next_order_id += 1
 
@@ -62,7 +63,10 @@ class KioskStore:
         quantity: int,
         options: list[str] | None = None,
     ) -> Order:
+        """현재 주문에 새로운 메뉴 항목과 수량을 추가합니다."""
         order = self._require_order(order_id)
+        
+        # 결제 완료나 취소된 주문(상태가 OPEN이 아닌 경우)에는 항목을 추가할 수 없도록 방어합니다.
         if order.status is not OrderStatus.OPEN:
             raise ValueError("Order is not open")
         if quantity < 1:
@@ -71,6 +75,7 @@ class KioskStore:
         menu_item = self._menu.get(menu_item_id)
         if menu_item is None:
             raise ValueError("Menu item not found")
+        # 품절된 메뉴 등 이용 불가능한 상태인지 확인합니다.
         if not menu_item.is_available:
             raise ValueError("Menu item is not available")
 
@@ -95,9 +100,12 @@ class KioskStore:
         return order
 
     def cancel_order(self, order_id: int) -> Order:
+        """주문의 상태를 취소(CANCELED)로 변경합니다."""
         order = self._require_order(order_id)
         if order.status is OrderStatus.CANCELED:
             return order
+            
+        # 이미 결제가 완료된 주문은 취소할 수 없도록 막습니다.
         if order.status is OrderStatus.PAID:
             raise ValueError("Paid order cannot be canceled")
 
@@ -106,11 +114,16 @@ class KioskStore:
         return order
 
     def pay_order(self, order_id: int, method: str, amount: int) -> Order:
+        """주문의 결제 금액이 일치하는지 확인하고, 결제 완료(PAID) 상태로 처리합니다."""
         order = self._require_order(order_id)
+        
+        # 진행 중인 주문만 결제할 수 있습니다.
         if order.status is not OrderStatus.OPEN:
             raise ValueError("Order is not open")
         if not order.items:
             raise ValueError("Order has no items")
+            
+        # 사용자가 입력한 결제 금액이 실제 주문 총액과 정확히 일치하는지 검증합니다.
         if amount != order.total:
             raise ValueError("Payment amount does not match total")
 

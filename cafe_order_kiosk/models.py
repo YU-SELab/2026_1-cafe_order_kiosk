@@ -25,6 +25,7 @@ class MenuItem:
 
 @dataclass
 class OrderItem:
+    """주문에 포함된 개별 메뉴 항목의 정보를 담는 데이터 구조입니다."""
     menu_item_id: int
     name: str
     unit_price: int
@@ -33,6 +34,7 @@ class OrderItem:
 
     @property
     def line_total(self) -> int:
+        """단가와 수량을 곱하여 해당 항목의 총 결제 금액을 계산합니다."""
         return self.unit_price * self.quantity
 
 
@@ -45,6 +47,7 @@ class Payment:
 
 @dataclass
 class Order:
+    """전체 주문 1건의 현재 상태와 포함된 세부 항목들을 종합적으로 관리합니다."""
     id: int
     items: list[OrderItem] = field(default_factory=list)
     status: OrderStatus = OrderStatus.OPEN
@@ -56,4 +59,5 @@ class Order:
 
     @property
     def total(self) -> int:
+        """주문 내 모든 항목의 금액(line_total)을 합산하여 최종 결제액을 구합니다."""
         return sum(item.line_total for item in self.items)

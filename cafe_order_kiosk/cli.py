@@ -14,6 +14,7 @@ class CLIState:
 
 
 def run_cli() -> int:
+    """키오스크 애플리케이션의 메인 실행 루프입니다. 사용자의 입력을 지속적으로 받아 처리합니다."""
     store = KioskStore.with_default_menu()
     state = CLIState()
 
@@ -40,11 +41,14 @@ def run_cli() -> int:
         elif command in {"메뉴", "menu"}:
             handle_menu(store)
         elif command in {"주문", "order"}:
+            # 주문 생성, 추가, 취소 등 서브 명령어를 분기 처리합니다.
             handle_order(store, state, args)
         elif command in {"주문목록", "orders"}:
             handle_orders(store, args)
         elif command in {"결제", "pay"}:
             handle_pay(store, state, args)
+        elif command in {"영수증", "receipt"}:
+            handle_receipt(store, state, args)
         else:
             print("알 수 없는 명령입니다. '도움말'을 입력하세요.")
     print("종료합니다.")
@@ -62,6 +66,7 @@ def print_help() -> None:
     print("\t주문 취소")
     print("\t주문목록 목록 [진행중|결제완료|취소]")
     print("\t결제 <방법> [금액]")
+    print("\t영수증 [주문_id]")
     print("\t도움말")
     print("\t종료")
 
@@ -77,6 +82,7 @@ def handle_menu(store: KioskStore) -> None:
 
 
 def handle_order(store: KioskStore, state: CLIState, args: list[str]) -> None:
+    """주문 관련 세부 명령어(생성, 선택, 추가, 삭제 등)를 파싱하고 적절한 스토어 로직을 호출합니다."""
     if not args:
         print("주문 명령어: 생성, 선택, 추가, 삭제, 조회, 취소")
         return
@@ -181,6 +187,7 @@ def handle_orders(store: KioskStore, args: list[str]) -> None:
 
 
 def handle_pay(store: KioskStore, state: CLIState, args: list[str]) -> None:
+    """선택된 주문의 결제를 진행합니다."""
     if state.current_order_id is None:
         print("선택된 주문이 없습니다. 먼저 '주문 생성'을 사용하세요.")
         return
@@ -211,6 +218,47 @@ def handle_pay(store: KioskStore, state: CLIState, args: list[str]) -> None:
     print(f"주문 #{order.id} 결제 완료 ({method}).")
 
 
+def handle_receipt(store: KioskStore, state: CLIState, args: list[str]) -> None:
+    """결제가 완료된 특정 주문의 영수증 내역을 터미널에 포맷팅하여 출력합니다."""
+    order_id = None
+    if args:
+        order_id = parse_int_arg(args[:1], "order_id")
+        if order_id is None:
+            return
+    else:
+        order_id = state.current_order_id
+
+    if order_id is None:
+        print("출력할 주문 번호를 입력하거나 먼저 '주문 생성' 혹은 '주문 선택'을 사용하세요.")
+        return
+
+    order = store.get_order(order_id)
+    if order is None:
+        print("주문을 찾을 수 없습니다.")
+        return
+
+    if order.status != OrderStatus.PAID:
+        print(f"결제가 완료되지 않은 주문입니다. (현재 상태: {format_status(order.status)})")
+        return
+
+    print("\n============= 영수증 =============")
+    print(f"주문 번호: {order.id}")
+    print(f"주문 일시: {order.created_at.strftime('%Y-%m-%d %H:%M:%S')}")
+    if order.paid_at:
+        print(f"결제 일시: {order.paid_at.strftime('%Y-%m-%d %H:%M:%S')}")
+    print("-" * 34)
+    for item in order.items:
+        options = f" [{', '.join(item.options)}]" if item.options else ""
+        print(f"{item.name}{options} x{item.quantity}")
+        print(f"  {format_money(item.line_total)}")
+    print("-" * 34)
+    print(f"합계 금액: {format_money(order.total)}")
+    if order.payment:
+        print(f"결제 방법: {order.payment.method}")
+        print(f"결제 금액: {format_money(order.payment.amount)}")
+    print("==================================\n")
+
+
 def print_order(order) -> None:
     print(f"주문 #{order.id} ({format_status(order.status)})")
     if order.note:
@@ -229,6 +277,7 @@ def print_order(order) -> None:
 
 
 def parse_int_arg(args: list[str], name: str) -> int | None:
+    """사용자 입력값에서 정수형 인자를 안전하게 추출합니다."""
     if not args:
         print(f"필수 값이 없습니다: {name}")
         return None
