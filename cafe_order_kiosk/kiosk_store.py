@@ -18,6 +18,16 @@ DEFAULT_MENU: tuple[MenuItem, ...] = (
     MenuItem(id=10, name="Cheesecake", price=5200, category="dessert"),
 )
 
+# 음료 + 디저트 조합 추천
+COMBO_RECOMMENDATIONS: list[tuple[int, ...]] = [
+    (1, 8),   # Americano + Butter Croissant
+    (2, 10),  # Latte + Cheesecake
+    (3, 9),   # Cappuccino + Blueberry Muffin
+    (4, 8),   # Cold Brew + Butter Croissant
+    (5, 10),  # Matcha Latte + Cheesecake
+    (6, 9),   # Chamomile Tea + Blueberry Muffin
+]
+
 
 class KioskStore:
     def __init__(self, menu_items: Iterable[MenuItem] | None = None) -> None:
@@ -118,6 +128,20 @@ class KioskStore:
         order.paid_at = utc_now()
         order.payment = Payment(method=method, amount=amount, paid_at=order.paid_at)
         return order
+
+    def get_recommendations(self) -> list[list[MenuItem]]:
+        """음료 + 디저트 조합을 추천합니다."""
+        result = []
+        for combo in COMBO_RECOMMENDATIONS:
+            combo_items = []
+            for menu_id in combo:
+                item = self._menu.get(menu_id)
+                if item and item.is_available:
+                    combo_items.append(item)
+            if len(combo_items) == len(combo):
+                result.append(combo_items)
+
+        return result
 
     def _require_order(self, order_id: int) -> Order:
         order = self._orders.get(order_id)

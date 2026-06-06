@@ -13,7 +13,7 @@ def test_create_order_and_add_items_total() -> None:
 
     order = store.get_order(order.id)
     assert order is not None
-    assert order.total == 3500 * 2 + 4000
+    assert order.total == 3500 * 2 + 4000  # Americano 2개 + Latte 1개
     assert order.status is OrderStatus.OPEN
 
 
@@ -27,7 +27,7 @@ def test_remove_item_updates_total() -> None:
 
     order = store.get_order(order.id)
     assert order is not None
-    assert order.total == 4000
+    assert order.total == 4000  # Latte만 남음
 
 
 def test_pay_order_success() -> None:
