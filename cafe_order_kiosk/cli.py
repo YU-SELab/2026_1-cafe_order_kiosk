@@ -199,7 +199,48 @@ def handle_pay(store: KioskStore, state: CLIState, args: list[str]) -> None:
     if order is None:
         print("주문을 찾을 수 없습니다.")
         return
+
+    ordered_menu_ids = {item.menu_item_id for item in order.items}
+    
+    all_menu_items = store.list_menu(only_available=True)
+    candidate_items = [item for item in all_menu_items if item.id not in ordered_menu_ids]
+    
+    if candidate_items:
+        dessert_candidates = [item for item in candidate_items if item.category in {"bakery", "dessert"}]
+        
+        if dessert_candidates:
+            rec_item = dessert_candidates[0] 
+        else:
+            rec_item = candidate_items[0]      
+
+        print(f"\n이런 메뉴는 어떠세요? (Best 메뉴) {rec_item.name}")
+        choice = input("1 누르면 추가, 2 누르면 바로 결제: ").strip()
+        
+        if choice == "1":
+            qty_str = input(f"몇 개 추가하시겠습니까? (숫자만 입력): ").strip()
+            try:
+                quantity = int(qty_str)
+                if quantity >= 1:
+                    store.add_item(state.current_order_id, rec_item.id, quantity)
+                    print(f"\n주문에 {rec_item.name} {quantity}개가 추가되었습니다.")
+                    
+                    print(f"현재 총 주문 금액은 {format_money(order.total)}원입니다.")
+                    confirm = input("\n이대로 결제를 진행하시겠습니까? (1: 결제하기, 2: 취소하고 메뉴판으로): ").strip()
+                    if confirm != "1":
+                        print("결제가 취소되었습니다. 주문 수정이나 추가를 계속하실 수 있습니다.\n")
+                        return
+                else:
+                    print("1개 이상 입력해야 합니다. 결제 단계를 취소합니다.")
+                    return
+            except ValueError:
+                print("잘못된 입력입니다. 결제 단계를 취소합니다.")
+                return
+        elif choice == "2":
+            print("추천을 건너뛰고 결제를 진행합니다.\n")
+
     if amount is None:
+        amount = order.total
+    elif amount != order.total:
         amount = order.total
 
     try:
@@ -208,7 +249,7 @@ def handle_pay(store: KioskStore, state: CLIState, args: list[str]) -> None:
         print(str(exc))
         return
 
-    print(f"주문 #{order.id} 결제 완료 ({method}).")
+    print(f"주문 #{order.id} 결제 완료 ({method}). 총 {format_money(amount)}원")
 
 
 def print_order(order) -> None:
