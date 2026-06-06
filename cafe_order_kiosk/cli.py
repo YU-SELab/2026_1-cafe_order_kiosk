@@ -39,6 +39,8 @@ def run_cli() -> int:
             print_help()
         elif command in {"메뉴", "menu"}:
             handle_menu(store)
+        elif command in {"메뉴추천", "recommend"}:
+            handle_recommend(store, args)
         elif command in {"주문", "order"}:
             handle_order(store, state, args)
         elif command in {"주문목록", "orders"}:
@@ -54,6 +56,7 @@ def run_cli() -> int:
 def print_help() -> None:
     print("명령어:")
     print("\t메뉴")
+    print("\t메뉴추천 <일식|한식|중식>")
     print("\t주문 생성 [메모]")
     print("\t주문 선택 <주문_id>")
     print("\t주문 추가 <메뉴_id> <수량> [옵션]")
@@ -74,6 +77,34 @@ def handle_menu(store: KioskStore) -> None:
             f"\t{item.id}. {item.name} ({item.category}) - {format_money(item.price)}"
             f"{description}"
         )
+
+
+def handle_recommend(store: KioskStore, args: list[str]) -> None:
+    if not args:
+        print("사용법: 메뉴추천 <일식|한식|중식>")
+        return
+
+    cuisine = args[0]
+    valid_cuisines = {"일식", "한식", "중식"}
+
+    if cuisine not in valid_cuisines:
+        print(f"잘못된 카테고리입니다. 사용 가능: {', '.join(valid_cuisines)}")
+        return
+
+    recommendations = store.get_recommendations(cuisine)
+
+    if not recommendations:
+        print(f"{cuisine} 추천 메뉴가 없습니다.")
+        return
+
+    print(f"\n🍽️  {cuisine} 추천 메뉴 조합:")
+    for idx, combo in enumerate(recommendations, start=1):
+        menu_names = " + ".join([item.name for item in combo])
+        total_price = sum(item.price for item in combo)
+        menu_ids = ", ".join([str(item.id) for item in combo])
+        print(f"  {idx}. {menu_names}")
+        print(f"     합계: {format_money(total_price)} (메뉴 ID: {menu_ids})")
+        print()
 
 
 def handle_order(store: KioskStore, state: CLIState, args: list[str]) -> None:
