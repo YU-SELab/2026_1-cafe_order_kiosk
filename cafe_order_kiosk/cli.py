@@ -38,7 +38,7 @@ def run_cli() -> int:
         elif command in {"도움말", "help"}:
             print_help()
         elif command in {"메뉴", "menu"}:
-            handle_menu(store)
+            handle_menu(store, args)
         elif command in {"주문", "order"}:
             handle_order(store, state, args)
         elif command in {"주문목록", "orders"}:
@@ -53,7 +53,7 @@ def run_cli() -> int:
 
 def print_help() -> None:
     print("명령어:")
-    print("\t메뉴")
+    print("\t메뉴 [최소 <가격>] [최대 <가격>]")
     print("\t주문 생성 [메모]")
     print("\t주문 선택 <주문_id>")
     print("\t주문 추가 <메뉴_id> <수량> [옵션]")
@@ -66,9 +66,35 @@ def print_help() -> None:
     print("\t종료")
 
 
-def handle_menu(store: KioskStore) -> None:
+def handle_menu(store: KioskStore, args: list[str]) -> None:
+    min_price: int | None = None
+    max_price: int | None = None
+
+    i = 0
+    while i < len(args):
+        if args[i] in {"최소", "min"} and i + 1 < len(args):
+            val = parse_int_arg(args[i + 1 : i + 2], "최소 가격")
+            if val is None:
+                return
+            min_price = val
+            i += 2
+        elif args[i] in {"최대", "max"} and i + 1 < len(args):
+            val = parse_int_arg(args[i + 1 : i + 2], "최대 가격")
+            if val is None:
+                return
+            max_price = val
+            i += 2
+        else:
+            print(f"알 수 없는 메뉴 옵션: {args[i]}")
+            print("사용법: 메뉴 [최소 <가격>] [최대 <가격>]")
+            return
+
+    items = store.list_menu(min_price=min_price, max_price=max_price)
+    if not items:
+        print("해당 가격대의 메뉴가 없습니다.")
+        return
     print("메뉴:")
-    for item in store.list_menu():
+    for item in items:
         description = f" - {item.description}" if item.description else ""
         print(
             f"\t{item.id}. {item.name} ({item.category}) - {format_money(item.price)}"
