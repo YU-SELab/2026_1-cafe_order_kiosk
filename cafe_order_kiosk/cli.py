@@ -12,6 +12,34 @@ from cafe_order_kiosk.utils import format_money
 class CLIState:
     current_order_id: int | None = None
 
+def ask_beverage_options() -> list[str]:
+
+    options = []
+    print("\n--- ☕ 음료 옵션 선택 ---")
+    
+    while True:
+        temp_input = input("> 온도를 선택하세요 (1: ICE, 2: HOT): ").strip()
+        if temp_input == "1":
+            options.append("ICE")
+            break
+        elif temp_input == "2":
+            options.append("HOT")
+            break
+        else:
+            print("❌ 잘못된 입력입니다. 1 또는 2를 입력하세요.")
+            
+    while True:
+        shot_input = input("> 추가하실 에스프레소 샷 횟수를 입력하세요 (0 ~ 5): ").strip()
+        if shot_input.isdigit() and 0 <= int(shot_input) <= 5:
+            if int(shot_input) > 0:
+                options.append(f"샷추가+{shot_input}")
+            break
+        else:
+            print("❌ 잘못된 입력입니다. 0에서 5 사이의 숫자를 입력하세요.")
+            
+    print(f"✨ 옵션 선택 완료: {options}\n")
+    return options
+
 
 def run_cli() -> int:
     store = KioskStore.with_default_menu()
@@ -56,12 +84,12 @@ def print_help() -> None:
     print("\t메뉴")
     print("\t주문 생성 [메모]")
     print("\t주문 선택 <주문_id>")
-    print("\t주문 추가 <메뉴_id> <수량> [옵션]")
+    print("\t주문 추가 <메뉴_id> <수량>")
     print("\t주문 삭제 <라인번호>")
     print("\t주문 조회")
     print("\t주문 취소")
     print("\t주문목록 목록 [진행중|결제완료|취소]")
-    print("\t결제 <방법> [금액]")
+    print("\t결제 <방법>")
     print("\t도움말")
     print("\t종료")
 
@@ -103,19 +131,15 @@ def handle_order(store: KioskStore, state: CLIState, args: list[str]) -> None:
             print("선택된 주문이 없습니다. 먼저 '주문 생성'을 사용하세요.")
             return
         if len(tail) < 2:
-            print("사용법: 주문 추가 <메뉴_id> <수량> [옵션]")
+            print("사용법: 주문 추가 <메뉴_id> <수량>")
             return
         menu_id = parse_int_arg(tail[:1], "menu_id")
         quantity = parse_int_arg(tail[1:2], "qty")
         if menu_id is None or quantity is None:
             return
 
-        options_text = " ".join(tail[2:]).strip()
-        options = (
-            [option.strip() for option in options_text.split(",") if option.strip()]
-            if options_text
-            else []
-        )
+        options = ask_beverage_options()
+        
         try:
             store.add_item(state.current_order_id, menu_id, quantity, options)
         except ValueError as exc:
@@ -185,22 +209,27 @@ def handle_pay(store: KioskStore, state: CLIState, args: list[str]) -> None:
         print("선택된 주문이 없습니다. 먼저 '주문 생성'을 사용하세요.")
         return
     if not args:
-        print("사용법: 결제 <방법> [금액]")
+        print("사용법: 결제 <방법>")
         return
 
     method = args[0]
-    amount = None
-    if len(args) > 1:
-        amount = parse_int_arg(args[1:2], "amount")
-        if amount is None:
-            return
-
     order = store.get_order(state.current_order_id)
     if order is None:
         print("주문을 찾을 수 없습니다.")
         return
-    if amount is None:
-        amount = order.total
+
+    amount = order.total
+
+    print(f"\n현재 결제하실 금액은 {format_money(amount)} 입니다.")
+    has_barcode = input("> 멤버십 할인 바코드가 있습니까? (y/n): ").strip().lower()
+    
+    if has_barcode == "y":
+        discount = int(amount * 0.1)
+        amount -= discount
+        print(f"💸 [할인 완료] 멤버십 바코드 10% 할인이 적용되었습니다. (-{format_money(discount)})")
+        print(f"최종 결제 금액: {format_money(amount)}")
+    elif has_barcode == "n":
+        print("할인 없이 정상 결제를 진행합니다.")
 
     try:
         store.pay_order(order.id, method, amount)
@@ -253,6 +282,7 @@ def parse_status(raw: str) -> OrderStatus | None:
     if status is None:
         print("잘못된 상태입니다. 진행중, 결제완료, 취소 중에서 선택하세요.")
     return status
+
 
 def format_status(status: OrderStatus) -> str:
     status_map = {
