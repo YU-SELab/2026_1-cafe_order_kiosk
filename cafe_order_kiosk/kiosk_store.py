@@ -124,3 +124,17 @@ class KioskStore:
         if order is None:
             raise ValueError("Order not found")
         return order
+    
+    # kiosk_store.py의 KioskStore 클래스 내부에 추가
+    def get_recommend_item(self, order_id: int) -> MenuItem | None:
+        order = self._require_order(order_id)
+        # 카트(주문항목)에 이미 카테고리가 'bakery'나 'dessert'인 게 있는지 확인
+        has_dessert = any(
+            self._menu.get(item.menu_item_id).category in {"bakery", "dessert"}
+            for item in order.items
+        )
+        
+        # 디저트류가 없다면 치즈케이크(ID: 10)나 블루베리 머핀(ID: 9)을 추천!
+        if not has_dessert:
+            return self._menu.get(9)  # Blueberry Muffin 추천
+        return None
