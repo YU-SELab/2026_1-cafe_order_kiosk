@@ -63,3 +63,30 @@ def test_cancel_paid_order_is_error() -> None:
 
     with pytest.raises(ValueError, match="Paid order cannot be canceled"):
         store.cancel_order(order.id)
+
+
+def test_list_menu_price_filter_min() -> None:
+    store = KioskStore.with_default_menu()
+    items = store.list_menu(min_price=4500)
+    assert len(items) > 0
+    assert all(item.price >= 4500 for item in items)
+
+
+def test_list_menu_price_filter_max() -> None:
+    store = KioskStore.with_default_menu()
+    items = store.list_menu(max_price=3500)
+    assert len(items) > 0
+    assert all(item.price <= 3500 for item in items)
+
+
+def test_list_menu_price_filter_range() -> None:
+    store = KioskStore.with_default_menu()
+    items = store.list_menu(min_price=3800, max_price=4200)
+    assert len(items) > 0
+    assert all(3800 <= item.price <= 4200 for item in items)
+
+
+def test_list_menu_price_filter_no_results() -> None:
+    store = KioskStore.with_default_menu()
+    items = store.list_menu(min_price=100000)
+    assert items == []
