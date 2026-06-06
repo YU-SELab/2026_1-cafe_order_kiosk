@@ -21,6 +21,8 @@ class MenuItem:
     category: str | None = None
     description: str | None = None
     is_available: bool = True
+    # 변경: 메뉴별 알레르기 유발 성분을 저장하기 위한 필드를 추가했습니다.
+    allergens: tuple[str, ...] = ()
 
 
 @dataclass
