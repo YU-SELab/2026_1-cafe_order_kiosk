@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
-
+from datetime import datetime #시간 확인
 from cafe_order_kiosk.models import MenuItem, Order, OrderItem, OrderStatus, Payment
 from cafe_order_kiosk.utils import utc_now
 
@@ -25,6 +25,20 @@ class KioskStore:
         self._orders: dict[int, Order] = {}
         self._next_order_id = 1
 
+    def get_discounted_price(self, menu_item: MenuItem) -> int:
+        current_hour = datetime.now().hour
+        price = menu_item.price
+        
+        #7-9시 커피 할인
+        if 7 <= current_hour < 9 and menu_item.category == "coffee":
+            return int(price * 0.8)
+        
+        #12-14시 디저트 할인
+        if 12 <= current_hour < 14 and menu_item.category in ["bakery", "dessert"]:
+            return int(price * 0.8)
+        
+        return price
+    
     @classmethod
     def with_default_menu(cls) -> KioskStore:
         return cls(menu_items=DEFAULT_MENU)
@@ -61,6 +75,7 @@ class KioskStore:
         menu_item_id: int,
         quantity: int,
         options: list[str] | None = None,
+        unit_price: int | None = None,
     ) -> Order:
         order = self._require_order(order_id)
         if order.status is not OrderStatus.OPEN:
@@ -74,10 +89,12 @@ class KioskStore:
         if not menu_item.is_available:
             raise ValueError("Menu item is not available")
 
+        final_price = unit_price if unit_price is not None else self.get_discounted_price(menu_item)
+
         order_item = OrderItem(
             menu_item_id=menu_item.id,
             name=menu_item.name,
-            unit_price=menu_item.price,
+            unit_price=final_price, 
             quantity=quantity,
             options=options or [],
         )

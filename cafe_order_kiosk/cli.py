@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import shlex
+from datetime import datetime
 from dataclasses import dataclass
 
 from cafe_order_kiosk.models import OrderStatus
@@ -110,6 +111,16 @@ def handle_order(store: KioskStore, state: CLIState, args: list[str]) -> None:
         if menu_id is None or quantity is None:
             return
 
+        menu_item = store.get_menu_item(menu_id) # 메뉴 아이템 객체 가져오기
+        if menu_item is None:
+            print("메뉴를 찾을 수 없습니다.")
+            return
+        
+        discounted_price = store.get_discounted_price(menu_item)
+
+        if discounted_price < menu_item.price:
+            print(f"★ 타임 세일 적용! {menu_item.name}: {format_money(menu_item.price)}원 → {format_money(discounted_price)}원")
+
         options_text = " ".join(tail[2:]).strip()
         options = (
             [option.strip() for option in options_text.split(",") if option.strip()]
@@ -117,7 +128,7 @@ def handle_order(store: KioskStore, state: CLIState, args: list[str]) -> None:
             else []
         )
         try:
-            store.add_item(state.current_order_id, menu_id, quantity, options)
+            store.add_item(state.current_order_id, menu_id, quantity, options, unit_price=discounted_price)
         except ValueError as exc:
             print(str(exc))
             return
@@ -208,8 +219,27 @@ def handle_pay(store: KioskStore, state: CLIState, args: list[str]) -> None:
         print(str(exc))
         return
 
+    now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    
     print(f"주문 #{order.id} 결제 완료 ({method}).")
-
+    print("\n" + "*"*40)
+    print("      ☕ 카페 주문 키오스크 영수증 ☕      ")
+    print(f" 주문 일시 : {now}")
+    print("-" * 40)
+    print(f" 주문 번호 : {order.id}")
+    print("-" * 40)
+    
+    print_order(order)
+    
+    print("=" * 40)
+    if method == "카드":
+        print(" [알림] 카드사 승인이 완료되었습니다.")
+    elif method == "현금":
+        print(" [알림] 현금영수증 발행 대상입니다.")
+    print("      이용해 주셔서 감사합니다!       ")
+    print("*" * 40 + "\n")
+    
+    state.current_order_id = None
 
 def print_order(order) -> None:
     print(f"주문 #{order.id} ({format_status(order.status)})")
