@@ -14,6 +14,7 @@ class CLIState:
 
 
 def run_cli() -> int:
+    """키오스크 애플리케이션의 메인 실행 루프입니다. 사용자의 입력을 지속적으로 받아 처리합니다."""
     store = KioskStore.with_default_menu()
     state = CLIState()
 
@@ -40,6 +41,7 @@ def run_cli() -> int:
         elif command in {"메뉴", "menu"}:
             handle_menu(store)
         elif command in {"주문", "order"}:
+            # 주문 생성, 추가, 취소 등 서브 명령어를 분기 처리합니다.
             handle_order(store, state, args)
         elif command in {"주문목록", "orders"}:
             handle_orders(store, args)
@@ -80,6 +82,7 @@ def handle_menu(store: KioskStore) -> None:
 
 
 def handle_order(store: KioskStore, state: CLIState, args: list[str]) -> None:
+    """주문 관련 세부 명령어(생성, 선택, 추가, 삭제 등)를 파싱하고 적절한 스토어 로직을 호출합니다."""
     if not args:
         print("주문 명령어: 생성, 선택, 추가, 삭제, 조회, 취소")
         return
@@ -184,6 +187,7 @@ def handle_orders(store: KioskStore, args: list[str]) -> None:
 
 
 def handle_pay(store: KioskStore, state: CLIState, args: list[str]) -> None:
+    """선택된 주문의 결제를 진행합니다."""
     if state.current_order_id is None:
         print("선택된 주문이 없습니다. 먼저 '주문 생성'을 사용하세요.")
         return
@@ -215,6 +219,7 @@ def handle_pay(store: KioskStore, state: CLIState, args: list[str]) -> None:
 
 
 def handle_receipt(store: KioskStore, state: CLIState, args: list[str]) -> None:
+    """결제가 완료된 특정 주문의 영수증 내역을 터미널에 포맷팅하여 출력합니다."""
     order_id = None
     if args:
         order_id = parse_int_arg(args[:1], "order_id")
@@ -272,6 +277,7 @@ def print_order(order) -> None:
 
 
 def parse_int_arg(args: list[str], name: str) -> int | None:
+    """사용자 입력값에서 정수형 인자를 안전하게 추출합니다."""
     if not args:
         print(f"필수 값이 없습니다: {name}")
         return None
