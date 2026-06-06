@@ -29,7 +29,8 @@ class OrderItem:
     name: str
     unit_price: int
     quantity: int
-    options: list[str] = field(default_factory=list)
+    options: list[str]=field(default_factory=list)
+    straw_option: str = "받지 않음"   # 기본값: 빨대 받지 않음
 
     @property
     def line_total(self) -> int:
