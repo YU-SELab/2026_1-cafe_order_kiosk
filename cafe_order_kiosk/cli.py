@@ -7,6 +7,7 @@ from cafe_order_kiosk.models import OrderStatus
 from cafe_order_kiosk.kiosk_store import KioskStore
 from cafe_order_kiosk.utils import format_money
 
+STAMP_DB: dict[str,int] = {}
 
 @dataclass
 class CLIState:
@@ -210,6 +211,18 @@ def handle_pay(store: KioskStore, state: CLIState, args: list[str]) -> None:
 
     print(f"주문 #{order.id} 결제 완료 ({method}).")
 
+    if amount >= 30000:
+        print("\n 3만원 이상 결제 고객님께는 스탬프 1개를 적립해드립니다.")
+        phone=input(" 휴대폰 번호를 입력하세요 (입력하지 않으시면 스탬프 적립이 어렵습니다): ").strip()
+
+        if phone:
+            STAMP_DB[phone] = STAMP_DB.get(phone, 0) + 1
+            print(f" 스탬프가 적립되었습니다. 현재 스탬프 수: {STAMP_DB[phone]}")
+
+            if STAMP_DB[phone] >= 10:
+                print(" 스탬프 10개 적립! 다음 주문 시 음료 1잔 무료 쿠폰이 발급됩니다.")
+                STAMP_DB[phone] -= 10
+                print(f" 현재 스탬프 수: {STAMP_DB[phone]}개")
 
 def print_order(order) -> None:
     print(f"주문 #{order.id} ({format_status(order.status)})")
