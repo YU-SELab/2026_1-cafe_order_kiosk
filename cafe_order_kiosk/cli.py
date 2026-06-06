@@ -45,6 +45,8 @@ def run_cli() -> int:
             handle_orders(store, args)
         elif command in {"결제", "pay"}:
             handle_pay(store, state, args)
+        elif command in {"영수증", "receipt"}:
+            handle_receipt(store, state, args)
         else:
             print("알 수 없는 명령입니다. '도움말'을 입력하세요.")
     print("종료합니다.")
@@ -62,6 +64,7 @@ def print_help() -> None:
     print("\t주문 취소")
     print("\t주문목록 목록 [진행중|결제완료|취소]")
     print("\t결제 <방법> [금액]")
+    print("\t영수증 [주문_id]")
     print("\t도움말")
     print("\t종료")
 
@@ -209,6 +212,46 @@ def handle_pay(store: KioskStore, state: CLIState, args: list[str]) -> None:
         return
 
     print(f"주문 #{order.id} 결제 완료 ({method}).")
+
+
+def handle_receipt(store: KioskStore, state: CLIState, args: list[str]) -> None:
+    order_id = None
+    if args:
+        order_id = parse_int_arg(args[:1], "order_id")
+        if order_id is None:
+            return
+    else:
+        order_id = state.current_order_id
+
+    if order_id is None:
+        print("출력할 주문 번호를 입력하거나 먼저 '주문 생성' 혹은 '주문 선택'을 사용하세요.")
+        return
+
+    order = store.get_order(order_id)
+    if order is None:
+        print("주문을 찾을 수 없습니다.")
+        return
+
+    if order.status != OrderStatus.PAID:
+        print(f"결제가 완료되지 않은 주문입니다. (현재 상태: {format_status(order.status)})")
+        return
+
+    print("\n============= 영수증 =============")
+    print(f"주문 번호: {order.id}")
+    print(f"주문 일시: {order.created_at.strftime('%Y-%m-%d %H:%M:%S')}")
+    if order.paid_at:
+        print(f"결제 일시: {order.paid_at.strftime('%Y-%m-%d %H:%M:%S')}")
+    print("-" * 34)
+    for item in order.items:
+        options = f" [{', '.join(item.options)}]" if item.options else ""
+        print(f"{item.name}{options} x{item.quantity}")
+        print(f"  {format_money(item.line_total)}")
+    print("-" * 34)
+    print(f"합계 금액: {format_money(order.total)}")
+    if order.payment:
+        print(f"결제 방법: {order.payment.method}")
+        print(f"결제 금액: {format_money(order.payment.amount)}")
+    print("==================================\n")
 
 
 def print_order(order) -> None:
