@@ -22,6 +22,27 @@ class MenuItem:
     description: str | None = None
     is_available: bool = True
 
+    #None이면 수량 제한이 없는 메뉴
+    stock_quantity: int | None = None
+
+    #관리자가 직접 품절 처리했는지 여부
+    is_manually_sold_out: bool = False
+
+    #실제 품절 여부 판단
+    @property
+    def is_sold_out(self) -> bool:
+        """주문할 수 없는 품절 상태인지 반환합니다."""
+        return (
+            not self.is_available
+            or self.is_manually_sold_out
+            or self.stock_quantity == 0
+        )
+
+    #수량 제한 없는 메뉴인지 확인
+    @property
+    def has_unlimited_stock(self) -> bool:
+        return self.stock_quantity is None
+
 
 @dataclass
 class OrderItem:
