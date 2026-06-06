@@ -33,7 +33,15 @@ class OrderItem:
 
     @property
     def line_total(self) -> int:
-        return self.unit_price * self.quantity
+        final_unit_price = self.unit_price
+        
+        for option in self.options:
+            if "샷추가" in option:
+                final_unit_price += 500
+            elif "사이즈업" in option or "라지" in option:
+                final_unit_price += 1000
+                
+        return final_unit_price * self.quantity
 
 
 @dataclass(frozen=True)
