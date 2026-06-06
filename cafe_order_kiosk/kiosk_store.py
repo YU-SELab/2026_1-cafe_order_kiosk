@@ -1,4 +1,5 @@
 from __future__ import annotations
+from dataclasses import replace
 
 from collections.abc import Iterable
 
@@ -32,11 +33,56 @@ class KioskStore:
     def list_menu(self, only_available: bool = True) -> list[MenuItem]:
         items: Iterable[MenuItem] = self._menu.values()
         if only_available:
-            items = [item for item in items if item.is_available]
+            items = [item for item in items if not item.is_sold_out]
         return sorted(items, key=lambda item: item.id)
 
     def get_menu_item(self, menu_item_id: int) -> MenuItem | None:
         return self._menu.get(menu_item_id)
+    
+    #메뉴 추가 기능
+    def add_menu_item(self, item: MenuItem) -> MenuItem:
+        if item.id in self._menu:
+            raise ValueError("Menu item already exists")
+        self._validate_menu_item(item)
+        self._menu[item.id] = item
+        return item
+
+    #메뉴 수정 기능
+    def update_menu_item(
+        self,
+        menu_item_id: int,
+        *,
+        name: str,
+        price: int,
+        category: str | None,
+        stock_quantity: int | None,
+    ) -> MenuItem:
+        current = self._require_menu_item(menu_item_id)
+        updated = replace(
+            current,
+            name=name,
+            price=price,
+            category=category,
+            stock_quantity=stock_quantity,
+        )
+        self._validate_menu_item(updated)
+        self._menu[menu_item_id] = updated
+        return updated
+
+    #메뉴 삭제 기능
+    def delete_menu_item(self, menu_item_id: int) -> MenuItem:
+        item = self._require_menu_item(menu_item_id)
+        del self._menu[menu_item_id]
+        return item
+
+    #메뉴 품절 기능
+    def set_menu_sold_out(self, menu_item_id: int, sold_out: bool) -> MenuItem:
+        current = self._require_menu_item(menu_item_id)
+        if not sold_out and current.stock_quantity == 0:
+            raise ValueError("Menu item has no stock")
+        updated = replace(current, is_manually_sold_out=sold_out)
+        self._menu[menu_item_id] = updated
+        return updated
 
     def create_order(self, note: str | None = None) -> Order:
         order_id = self._next_order_id
@@ -71,8 +117,14 @@ class KioskStore:
         menu_item = self._menu.get(menu_item_id)
         if menu_item is None:
             raise ValueError("Menu item not found")
-        if not menu_item.is_available:
+        if menu_item.is_sold_out:
             raise ValueError("Menu item is not available")
+
+        #수량 제한이 있는 메뉴면 주문 수량만큼 차감
+        self._decrease_stock(menu_item, quantity)
+
+        #차감 후 최신 메뉴 정보 다시 가져오기
+        menu_item = self._menu[menu_item_id]
 
         order_item = OrderItem(
             menu_item_id=menu_item.id,
@@ -91,7 +143,11 @@ class KioskStore:
         if line_index < 1 or line_index > len(order.items):
             raise ValueError("Line item not found")
 
-        order.items.pop(line_index - 1)
+        removed = order.items.pop(line_index - 1)
+
+        #주문 항목 삭제 시 재고 복구
+        self._restore_stock(removed.menu_item_id, removed.quantity)
+
         return order
 
     def cancel_order(self, order_id: int) -> Order:
@@ -100,6 +156,10 @@ class KioskStore:
             return order
         if order.status is OrderStatus.PAID:
             raise ValueError("Paid order cannot be canceled")
+        
+        #주문 취소 시 주문에 들어간 메뉴 수량 복구
+        for item in order.items:
+            self._restore_stock(item.menu_item_id, item.quantity)
 
         order.status = OrderStatus.CANCELED
         order.canceled_at = utc_now()
@@ -124,3 +184,44 @@ class KioskStore:
         if order is None:
             raise ValueError("Order not found")
         return order
+
+    def _require_menu_item(self, menu_item_id: int) -> MenuItem:
+        item = self._menu.get(menu_item_id)
+        if item is None:
+            raise ValueError("Menu item not found")
+        return item
+
+
+    def _decrease_stock(self, menu_item: MenuItem, quantity: int) -> None:
+        if menu_item.stock_quantity is None:
+            return
+
+        if quantity > menu_item.stock_quantity:
+            raise ValueError("Not enough stock")
+
+        updated = replace(menu_item, stock_quantity=menu_item.stock_quantity - quantity)
+        self._menu[menu_item.id] = updated
+
+
+    def _restore_stock(self, menu_item_id: int, quantity: int) -> None:
+        menu_item = self._menu.get(menu_item_id)
+
+        if menu_item is None or menu_item.stock_quantity is None:
+            return
+
+        updated = replace(menu_item, stock_quantity=menu_item.stock_quantity + quantity)
+        self._menu[menu_item.id] = updated
+
+
+    def _validate_menu_item(self, item: MenuItem) -> None:
+        if item.id < 1:
+            raise ValueError("Menu item id must be positive")
+
+        if not item.name.strip():
+            raise ValueError("Menu item name is required")
+
+        if item.price < 0:
+            raise ValueError("Menu item price must be at least 0")
+
+        if item.stock_quantity is not None and item.stock_quantity < 0:
+            raise ValueError("Menu item stock quantity must be at least 0")
