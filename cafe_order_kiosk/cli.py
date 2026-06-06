@@ -116,6 +116,8 @@ def handle_order(store: KioskStore, state: CLIState, args: list[str]) -> None:
             if options_text
             else []
         )
+        if not options and options_text == "텀블러":
+            options.append("텀블러")
         try:
             store.add_item(state.current_order_id, menu_id, quantity, options)
         except ValueError as exc:

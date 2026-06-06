@@ -33,7 +33,10 @@ class OrderItem:
 
     @property
     def line_total(self) -> int:
-        return self.unit_price * self.quantity
+        price = self.unit_price
+        if "텀블러" in self.options:
+            price = max(0, price - 300)
+            return price * self.quantity
 
 
 @dataclass(frozen=True)
