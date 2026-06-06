@@ -57,3 +57,41 @@ class Order:
     @property
     def total(self) -> int:
         return sum(item.line_total for item in self.items)
+
+    def generate_receipt(self) -> str:
+        """현재 주문 내역을 영수증 형태의 문자열로 반환합니다."""
+        status_map = {
+            OrderStatus.OPEN: "진행중",
+            OrderStatus.PAID: "결제완료",
+            OrderStatus.CANCELED: "취소"
+        }
+        
+        lines = []
+        lines.append("=" * 36)
+        lines.append(f"{'영 수 증':^32}")
+        lines.append("=" * 36)
+        lines.append(f"주문 번호 : {self.id}")
+        lines.append(f"주문 상태 : {status_map.get(self.status, self.status.value)}")
+        lines.append("-" * 36)
+        lines.append(f"{'메뉴명':<14} {'수량':>4} {'금액':>10}")
+        lines.append("-" * 36)
+        
+        for item in self.items:
+            name_display = item.name[:14]
+            lines.append(f"{name_display:<14} {item.quantity:>4} {item.line_total:>10,}원")
+            
+            if item.options:
+                lines.append(f"  └ 옵션: {', '.join(item.options)}")
+                
+        lines.append("-" * 36)
+        lines.append(f"{'총 합계 금액':<14} {self.total:>16,}원")
+        
+        if self.payment:
+            lines.append(f"결제 수단 : {self.payment.method}")
+            lines.append(f"결제 금액 : {self.payment.amount:>16,}원")
+            
+        lines.append("=" * 36)
+        lines.append(f"{'이용해 주셔서 감사합니다':^28}")
+        lines.append("=" * 36)
+        
+        return "\n".join(lines)
