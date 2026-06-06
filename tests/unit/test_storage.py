@@ -63,3 +63,25 @@ def test_cancel_paid_order_is_error() -> None:
 
     with pytest.raises(ValueError, match="Paid order cannot be canceled"):
         store.cancel_order(order.id)
+
+def test_add_item_with_straw_option() -> None:
+    store = KioskStore.with_default_menu()
+    order = store.create_order()
+
+    # 빨대 받음 옵션으로 아이템 추가
+    store.add_item(order.id, menu_item_id=1, quantity=1, options=["빨대 받음"])
+
+    order = store.get_order(order.id)
+    assert order is not None
+    assert any("빨대 받음" in opt for item in order.items for opt in item.options)
+
+def test_add_item_with_no_straw() -> None:
+    store = KioskStore.with_default_menu()
+    order = store.create_order()
+
+    # 빨대 받지 않음 옵션으로 아이템 추가
+    store.add_item(order.id, menu_item_id=2, quantity=1, options=["빨대 받지 않음"])
+
+    order = store.get_order(order.id)
+    assert order is not None
+    assert any("빨대 받지 않음" in opt for item in order.items for opt in item.options)

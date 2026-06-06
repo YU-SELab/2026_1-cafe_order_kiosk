@@ -116,6 +116,21 @@ def handle_order(store: KioskStore, state: CLIState, args: list[str]) -> None:
             if options_text
             else []
         )
+        # 빨대 옵션 입력 추가
+        straw_choice = input("빨대 옵션을 선택하세요 (1: 받지 않음, 2: 받음): ").strip()
+        if straw_choice == "2":
+             options.append("빨대 받음")
+        else:
+             options.append("빨대 받지 않음")
+
+        try:
+             store.add_item(state.current_order_id, menu_id, quantity, options)
+        except ValueError as exc:
+              print(str(exc))
+              return
+        print("항목이 추가되었습니다.")
+        print("(뜨거운 음료는 빨대를 제공하지 않습니다)")
+
         try:
             store.add_item(state.current_order_id, menu_id, quantity, options)
         except ValueError as exc:
@@ -221,13 +236,19 @@ def print_order(order) -> None:
 
     for idx, item in enumerate(order.items, start=1):
         options = f" [{', '.join(item.options)}]" if item.options else ""
+        straw = ""
+        # 빨대 옵션 표시
+        if any("빨대" in opt for opt in item.options):
+             straw = f" (빨대 옵션: {', '.join([opt for opt in item.options if '빨대' in opt])})"
+
         print(
-            f"  {idx}. {item.name}{options} x{item.quantity}"
-            f" - {format_money(item.line_total)}"
+             f"  {idx}. {item.name}{options}{straw} x{item.quantity}"
+             f" - {format_money(item.line_total)}"
         )
-    print(f"합계: {format_money(order.total)}")
 
-
+     print(f"합계: {format_money(order.total)}")
+     print("(뜨거운 음료는 빨대를 제공하지 않습니다)")
+       
 def parse_int_arg(args: list[str], name: str) -> int | None:
     if not args:
         print(f"필수 값이 없습니다: {name}")
