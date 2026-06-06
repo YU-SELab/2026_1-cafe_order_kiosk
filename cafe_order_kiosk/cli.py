@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import shlex
+import os
+from datetime import datetime
 from dataclasses import dataclass
 
 from cafe_order_kiosk.models import OrderStatus
@@ -11,6 +13,56 @@ from cafe_order_kiosk.utils import format_money
 @dataclass
 class CLIState:
     current_order_id: int | None = None
+
+
+# =========================================================================
+# [기능추가] 1일차: 결제 완료 시 영수증 파일을 자동 발행하는 함수
+# =========================================================================
+def generate_receipt_file(order) -> None:
+    """
+    주문 객체(order)를 받아 와이파이 정보가 포함된 영수증 텍스트 파일을 로컬에 생성합니다.
+    """
+    file_time = datetime.now().strftime("%Y%m%d_%H%M%S")
+    display_time = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    
+    filename = f"receipt_{file_time}.txt"
+    
+    receipt_lines = []
+    receipt_lines.append("=========================================")
+    receipt_lines.append("           ☕ 카페 주문 키오스크 영수증 ☕         ")
+    receipt_lines.append("=========================================")
+    receipt_lines.append(f" 주문 번호 : #{order.id}")
+    receipt_lines.append(f" 결제 일시 : {display_time}")
+    receipt_lines.append("-----------------------------------------")
+    receipt_lines.append(" 메뉴명                 수량         금액")
+    receipt_lines.append("-----------------------------------------")
+    
+    for item in order.items:
+        options = f" ({', '.join(item.options)})" if item.options else ""
+        full_name = f"{item.name}{options}"
+        
+        name_part = f"{full_name:<18}"
+        qty_part = f"{item.quantity:>4}"
+        price_part = f"{format_money(item.line_total):>12}"
+        
+        receipt_lines.append(f" {name_part} {qty_part} {price_part}")
+        
+    receipt_lines.append("-----------------------------------------")
+    receipt_lines.append(f" 💰 총 결제 금액 : {format_money(order.total):>22}")
+    receipt_lines.append("=========================================")
+    receipt_lines.append(" 📶 매장 와이파이 : Yeungnam_Cafe_WiFi   ")
+    receipt_lines.append(" 🔑 비밀번호 : 1234567a                   ")
+    receipt_lines.append("-----------------------------------------")
+    receipt_lines.append("       👍 이용해 주셔서 감사합니다!       ")
+    receipt_lines.append("=========================================")
+    
+    try:
+        with open(filename, "w", encoding="utf-8") as f:
+            f.write("\n".join(receipt_lines))
+        print(f"🧾 [시스템] 와이파이 정보가 포함된 영수증 파일이 발행되었습니다: {filename}")
+    except Exception as e:
+        print(f"❌ [시스템] 영수증 파일 생성 중 오류 발생: {e}")
+# =========================================================================
 
 
 def run_cli() -> int:
@@ -209,6 +261,7 @@ def handle_pay(store: KioskStore, state: CLIState, args: list[str]) -> None:
         return
 
     print(f"주문 #{order.id} 결제 완료 ({method}).")
+    generate_receipt_file(order)
 
 
 def print_order(order) -> None:
@@ -253,6 +306,7 @@ def parse_status(raw: str) -> OrderStatus | None:
     if status is None:
         print("잘못된 상태입니다. 진행중, 결제완료, 취소 중에서 선택하세요.")
     return status
+
 
 def format_status(status: OrderStatus) -> str:
     status_map = {
