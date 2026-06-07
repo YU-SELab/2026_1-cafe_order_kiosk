@@ -18,6 +18,12 @@ DEFAULT_MENU: tuple[MenuItem, ...] = (
     MenuItem(id=10, name="Cheesecake", price=5200, category="dessert"),
 )
 
+SET_MENU_RECIPES = {
+    "0-1": {"name": "Morning Set", "items": [(1, 3000), (8, 2500)]},      
+    "0-2": {"name": "Dessert Combo", "items": [(2, 3500), (9, 2700)]},    
+    "0-3": {"name": "Sweet Set", "items": [(5, 4200), (10, 4300)]},      
+    "0-4": {"name": "All-In-One", "items": [(1, 2500), (2, 3000), (10, 4500)]} 
+}
 
 class KioskStore:
     def __init__(self, menu_items: Iterable[MenuItem] | None = None) -> None:
@@ -58,7 +64,7 @@ class KioskStore:
     def add_item(
         self,
         order_id: int,
-        menu_item_id: int,
+        menu_item_id: int | str,  # 세트 번호(str)도 받을 수 있도록 타입 확장
         quantity: int,
         options: list[str] | None = None,
     ) -> Order:
@@ -68,7 +74,32 @@ class KioskStore:
         if quantity < 1:
             raise ValueError("Quantity must be at least 1")
 
-        menu_item = self._menu.get(menu_item_id)
+        if isinstance(menu_item_id, str) and "-" in menu_item_id:
+            if menu_item_id not in SET_MENU_RECIPES:
+                raise ValueError("Set menu not found")
+            
+            set_info = SET_MENU_RECIPES[menu_item_id]
+            for sub_id, discounted_price in set_info["items"]:
+                menu_item = self._menu.get(sub_id)
+                if menu_item is None or not menu_item.is_available:
+                    raise ValueError(f"Component item {sub_id} is not available")
+                
+                order_item = OrderItem(
+                    menu_item_id=menu_item.id,
+                    name=f"[세트-{set_info['name']}] {menu_item.name}",
+                    unit_price=discounted_price,
+                    quantity=quantity,
+                    options=options or [],
+                )
+                order.items.append(order_item)
+            return order
+  
+        try:
+            m_id = int(menu_item_id)
+        except ValueError:
+            raise ValueError("Menu item not found")
+
+        menu_item = self._menu.get(m_id)
         if menu_item is None:
             raise ValueError("Menu item not found")
         if not menu_item.is_available:

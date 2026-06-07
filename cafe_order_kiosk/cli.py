@@ -67,7 +67,16 @@ def print_help() -> None:
 
 
 def handle_menu(store: KioskStore) -> None:
-    print("메뉴:")
+    print("=" * 70)
+    print("🎉 [SPECIAL] 가성비 최고! 세트 메뉴 안내 (자동 할인 적용) 🎉")
+    print("=" * 70)
+    print("\t0-1. 모닝 세트       : Americano + Butter Croissant    ➔ 특가 5,500원")
+    print("\t0-2. 디저트 콤보     : Latte + Blueberry Muffin        ➔ 특가 7,200원")
+    print("\t0-3. 달달 치유 세트  : Matcha Latte + Cheesecake       ➔ 특가 8,500원")
+    print("\t0-4. 올인원 팩       : Americano + Latte + Cheesecake  ➔ 특가 10,000원")
+    print("=" * 70)
+    
+    print("\n단품 메뉴:")
     for item in store.list_menu():
         description = f" - {item.description}" if item.description else ""
         print(
@@ -105,9 +114,13 @@ def handle_order(store: KioskStore, state: CLIState, args: list[str]) -> None:
         if len(tail) < 2:
             print("사용법: 주문 추가 <메뉴_id> <수량> [옵션]")
             return
-        menu_id = parse_int_arg(tail[:1], "menu_id")
+        
+        # [수정] menu_id를 parse_int_arg로 숫자로 바꾸지 않고, 생문자열로 그대로 가져옵니다!
+        menu_id = tail[0] 
+        
+        # 수량은 기존대로 정수여야 하므로 기존 로직 유지
         quantity = parse_int_arg(tail[1:2], "qty")
-        if menu_id is None or quantity is None:
+        if quantity is None:
             return
 
         options_text = " ".join(tail[2:]).strip()
@@ -117,6 +130,7 @@ def handle_order(store: KioskStore, state: CLIState, args: list[str]) -> None:
             else []
         )
         try:
+            # 문자열 형태의 menu_id('0-1' 등)가 store.add_item으로 그대로 전달됩니다.
             store.add_item(state.current_order_id, menu_id, quantity, options)
         except ValueError as exc:
             print(str(exc))
