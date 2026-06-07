@@ -293,7 +293,13 @@ def handle_water(store: KioskStore, state: CLIState, args: list[str]) -> None:
         return
 
     water_type = args[0]
-    print(f"\n[급수대] 쪼르륵... #{order.id} 나오는 중...")
-    print(f" 선택하신 {water_type} 바로 시원하게/따뜻하게 준비해 드리겠습니다.\n")
+
+    temp_map = {
+        "냉수": "시원하게",
+        "온수": "따뜻하게"
+    }
     
-    return status_map.get(status, status.value)
+    comment = temp_map[water_type]
+    
+    print(f"\n[급수대] 쪼르륵... {water_type} 나오는 중...")
+    print(f" 선택하신 {water_type} 바로 {comment} 준비해 드리겠습니다. ^^\n")
