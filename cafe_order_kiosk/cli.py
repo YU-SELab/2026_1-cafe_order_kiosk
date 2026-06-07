@@ -45,6 +45,12 @@ def run_cli() -> int:
             handle_orders(store, args)
         elif command in {"결제", "pay"}:
             handle_pay(store, state, args)
+        elif command in {"재고조회", "stock"}:
+            handle_stock(store)
+        elif command in {"재고설정", "set-stock"}:
+            handle_set_stock(store, args)
+        elif command in {"재고입고", "add-stock"}:
+            handle_add_stock(store, args)
         else:
             print("알 수 없는 명령입니다. '도움말'을 입력하세요.")
     print("종료합니다.")
@@ -62,6 +68,9 @@ def print_help() -> None:
     print("\t주문 취소")
     print("\t주문목록 목록 [진행중|결제완료|취소]")
     print("\t결제 <방법> [금액]")
+    print("\t재고조회")
+    print("\t재고설정 <메뉴_id> <수량>")
+    print("\t재고입고 <메뉴_id> <수량>")
     print("\t도움말")
     print("\t종료")
 
@@ -261,3 +270,51 @@ def format_status(status: OrderStatus) -> str:
         OrderStatus.CANCELED: "취소",
     }
     return status_map.get(status, status.value)
+
+#재고 조회 기능
+def handle_stock(store: KioskStore) -> None:
+    print("재고 현황:")
+
+    for item, stock in store.get_inventory():
+        status = "품절" if stock == 0 else f"{stock}개"
+        print(f"\t{item.id}. {item.name} - {status}")
+
+# 특정 메뉴의 재고를 원하는 수량으로 직접 설정한다.
+def handle_set_stock(store: KioskStore, args: list[str]) -> None:
+    if len(args) < 2:
+        print("사용법: 재고설정 <메뉴_id> <수량>")
+        return
+
+    menu_id = parse_int_arg(args[:1], "menu_id")
+    quantity = parse_int_arg(args[1:2], "quantity")
+
+    if menu_id is None or quantity is None:
+        return
+
+    try:
+        store.set_stock(menu_id, quantity)
+    except ValueError as exc:
+        print(str(exc))
+        return
+
+    print("재고가 설정되었습니다.")
+
+# 특정 메뉴에 새로 입고된 수량을 추가한다.
+def handle_add_stock(store: KioskStore, args: list[str]) -> None:
+    if len(args) < 2:
+        print("사용법: 재고입고 <메뉴_id> <수량>")
+        return
+
+    menu_id = parse_int_arg(args[:1], "menu_id")
+    quantity = parse_int_arg(args[1:2], "quantity")
+
+    if menu_id is None or quantity is None:
+        return
+
+    try:
+        store.add_stock(menu_id, quantity)
+    except ValueError as exc:
+        print(str(exc))
+        return
+
+    print("재고가 입고되었습니다.")

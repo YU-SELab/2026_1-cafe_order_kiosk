@@ -18,12 +18,12 @@ DEFAULT_MENU: tuple[MenuItem, ...] = (
     MenuItem(id=10, name="Cheesecake", price=5200, category="dessert"),
 )
 
-
 class KioskStore:
     def __init__(self, menu_items: Iterable[MenuItem] | None = None) -> None:
         self._menu: dict[int, MenuItem] = {item.id: item for item in (menu_items or [])}
         self._orders: dict[int, Order] = {}
         self._next_order_id = 1
+        self._inventory: dict[int, int] = {item.id: 10 for item in self._menu.values()} # 메뉴 정보와 재고 정보를 분리하여 관리한다.
 
     @classmethod
     def with_default_menu(cls) -> KioskStore:
@@ -74,6 +74,14 @@ class KioskStore:
         if not menu_item.is_available:
             raise ValueError("Menu item is not available")
 
+        stock = self._inventory.get(menu_item_id, 0)
+        # 품절 메뉴는 주문에 추가할 수 없도록 한다.
+        if stock == 0:
+            raise ValueError("해당 메뉴는 품절입니다.")
+        # 현재 재고보다 많은 수량은 주문에 추가할 수 없다.
+        if stock < quantity:
+            raise ValueError(f"재고가 부족합니다. 현재 재고: {stock}개")
+
         order_item = OrderItem(
             menu_item_id=menu_item.id,
             name=menu_item.name,
@@ -114,6 +122,15 @@ class KioskStore:
         if amount != order.total:
             raise ValueError("Payment amount does not match total")
 
+        for item in order.items:
+            stock = self._inventory.get(item.menu_item_id, 0)
+            if stock < item.quantity:
+                raise ValueError(f"{item.name}의 재고가 부족합니다.")
+
+        # 결제가 정상적으로 진행될 수 있을 때만 재고를 차감한다.
+        for item in order.items:
+            self._inventory[item.menu_item_id] -= item.quantity
+
         order.status = OrderStatus.PAID
         order.paid_at = utc_now()
         order.payment = Payment(method=method, amount=amount, paid_at=order.paid_at)
@@ -124,3 +141,22 @@ class KioskStore:
         if order is None:
             raise ValueError("Order not found")
         return order
+    
+    def get_inventory(self) -> list[tuple[MenuItem, int]]:
+        return [(item, self._inventory.get(item.id, 0)) for item in self.list_menu()]  # 메뉴 정보와 현재 재고 수량을 함께 반환한다.
+    
+    # 관리자에 의한 재고 수동 설정 기능
+    def set_stock(self, menu_item_id: int, quantity: int) -> None:
+        if menu_item_id not in self._menu:
+            raise ValueError("Menu item not found")
+        if quantity < 0:
+            raise ValueError("Stock cannot be negative")
+        self._inventory[menu_item_id] = quantity
+
+    # 입고 기능 기존 재고에 수량을 추가한다.
+    def add_stock(self, menu_item_id: int, quantity: int) -> None:
+        if menu_item_id not in self._menu:
+            raise ValueError("Menu item not found")
+        if quantity < 1:
+            raise ValueError("Quantity must be at least 1")
+        self._inventory[menu_item_id] += quantity
