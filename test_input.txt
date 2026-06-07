@@ -1,0 +1,9 @@
+도움말
+언어 en
+help
+order new
+order add 1 2
+receipt
+pay card 7000
+receipt
+quit
