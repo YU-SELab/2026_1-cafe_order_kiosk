@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
-from cafe_order_kiosk.models import MenuItem, Order, OrderItem, OrderStatus, Payment
+from cafe_order_kiosk.models import MenuItem, Order, OrderItem, OrderStatus, Payment, Customer
 from cafe_order_kiosk.utils import utc_now
 
 DEFAULT_MENU: tuple[MenuItem, ...] = (
@@ -23,6 +23,7 @@ class KioskStore:
     def __init__(self, menu_items: Iterable[MenuItem] | None = None) -> None:
         self._menu: dict[int, MenuItem] = {item.id: item for item in (menu_items or [])}
         self._orders: dict[int, Order] = {}
+        self._customers: dict[str, Customer] = {}
         self._next_order_id = 1
 
     @classmethod
@@ -37,6 +38,25 @@ class KioskStore:
 
     def get_menu_item(self, menu_item_id: int) -> MenuItem | None:
         return self._menu.get(menu_item_id)
+
+    def register_customer(self, phone: str) -> Customer:
+        if phone in self._customers:
+            raise ValueError("이미 등록된 연락처입니다.")
+        customer = Customer(phone=phone)
+        self._customers[phone] = customer
+        return customer
+
+    def get_customer(self, phone: str) -> Customer | None:
+        return self._customers.get(phone)
+
+    def set_order_customer(self, order_id: int, phone: str) -> Order:
+        order = self._require_order(order_id)
+        if phone not in self._customers:
+            raise ValueError("등록되지 않은 고객입니다.")
+        if order.status is not OrderStatus.OPEN:
+            raise ValueError("진행 중인 주문에만 고객을 설정할 수 있습니다.")
+        order.customer_phone = phone
+        return order
 
     def create_order(self, note: str | None = None) -> Order:
         order_id = self._next_order_id
@@ -117,6 +137,15 @@ class KioskStore:
         order.status = OrderStatus.PAID
         order.paid_at = utc_now()
         order.payment = Payment(method=method, amount=amount, paid_at=order.paid_at)
+
+        # 고객 포인트 적립 (결제 금액의 5%)
+        if order.customer_phone:
+            customer = self._customers.get(order.customer_phone)
+            if customer:
+                earned_points = int(amount * 0.05)
+                customer.points += earned_points
+                order.earned_points = earned_points
+
         return order
 
     def _require_order(self, order_id: int) -> Order:
