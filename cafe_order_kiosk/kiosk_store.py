@@ -38,11 +38,21 @@ class KioskStore:
     def get_menu_item(self, menu_item_id: int) -> MenuItem | None:
         return self._menu.get(menu_item_id)
 
-    def create_order(self, note: str | None = None) -> Order:
+    def create_order(
+        self,
+        note: str | None = None,
+        order_type: str = "매장",
+        disposable_cup: bool | None = None,
+    ) -> Order:
         order_id = self._next_order_id
         self._next_order_id += 1
 
-        order = Order(id=order_id, note=note)
+        order = Order(
+            id=order_id, 
+            note=note, 
+            order_type=order_type, 
+            disposable_cup=disposable_cup
+        )
         self._orders[order_id] = order
         return order
 

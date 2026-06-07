@@ -3,7 +3,7 @@ from __future__ import annotations
 import shlex
 from dataclasses import dataclass
 
-from cafe_order_kiosk.models import OrderStatus
+from cafe_order_kiosk.models import OrderStatus, Order
 from cafe_order_kiosk.kiosk_store import KioskStore
 from cafe_order_kiosk.utils import format_money
 
@@ -84,10 +84,37 @@ def handle_order(store: KioskStore, state: CLIState, args: list[str]) -> None:
     action, tail = args[0], args[1:]
 
     if action in {"생성", "new"}:
+        # 매장 이용 여부 확인 및 안내
+        print("매장 이용 여부를 선택하세요:")
+        print("1. 매장 이용")
+        print("2. 포장")
+
+        type_input = input("선택 (1 또는 2(기본값 : 1)): ").strip()
+
+        order_type = "매장"
+        disposable_cup = None
+
+        if type_input == "2":
+            order_type = "포장"
+            # 포장일 때 일회용품 추가 유무 질문
+            print("포장 주문이 선택되었습니다.")
+            print("일회용 컵이 필요하신가요? (1. 필요함 2. 필요 없음)")
+
+            disposable_input = input("선택 (1 또는 2(기본값 : 1)): ").strip()
+            disposable_cup = False if disposable_input == "2" else True
+
         note = " ".join(tail).strip() if tail else None
-        order = store.create_order(note=note)
+
+        # 새로운 옵션을 포함한 주문 생성
+        order = store.create_order(note=note, order_type=order_type, disposable_cup=disposable_cup)
         state.current_order_id = order.id
-        print(f"주문 #{order.id}가 생성되었습니다.")
+        
+        print(f"주문 #{order.id}가 생성되었습니다. [{order_type}]")
+        if disposable_cup is not None:
+            cup_status = "일회용품 포함" if disposable_cup else "일회용품 미포함"
+            print(f"선택 옵션: {cup_status}") 
+            
+
     elif action in {"선택", "select"}:
         order_id = parse_int_arg(tail, "order_id")
         if order_id is None:
@@ -175,8 +202,12 @@ def handle_orders(store: KioskStore, args: list[str]) -> None:
         return
 
     for order in orders:
+        # 주문 목록 출력 시 [매장] / [포장(일회용품 여부)] 정보 추가
+        disposable_info = ""
+        if order.order_type == "포장":
+            disposable_info = " (일회용품 O)" if order.disposable_cup else " (일회용품 X)"
         print(
-            f"  #{order.id} {format_status(order.status)} - {format_money(order.total)}"
+            f"  #{order.id} {format_status(order.status)} - [{order.order_type}{disposable_info}] - {format_money(order.total)}"
         )
 
 
@@ -211,8 +242,14 @@ def handle_pay(store: KioskStore, state: CLIState, args: list[str]) -> None:
     print(f"주문 #{order.id} 결제 완료 ({method}).")
 
 
-def print_order(order) -> None:
-    print(f"주문 #{order.id} ({format_status(order.status)})")
+def print_order(order: Order) -> None:
+    # 주문 상세 정보 출력 시 포장 여부와 일회용품 유무 정보 추가
+    type_info = f"[{order.order_type}]"
+    if order.order_type == "포장":
+        type_info += " (일회용품 포함)" if order.disposable_cup else " (일회용품 미포함)"
+
+    print(f"주문 #{order.id} {type_info} - {format_status(order.status)}")
+
     if order.note:
         print(f"메모: {order.note}")
     if not order.items:
