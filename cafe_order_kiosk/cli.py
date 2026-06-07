@@ -201,6 +201,33 @@ def handle_pay(store: KioskStore, state: CLIState, args: list[str]) -> None:
         return
     if amount is None:
         amount = order.total
+    open_orders = store.list_orders(OrderStatus.PAID)
+    waiting_item_count = 0
+    for open_order in open_orders:
+        if open_order.id != order.id:
+            for item in open_order.items:
+                waiting_item_count += item.quantity
+   
+    if waiting_item_count > 0:
+        estimated_minutes = waiting_item_count * 1.5
+        m = int(estimated_minutes)
+        s = int((estimated_minutes - m) * 60)
+        time_text = f"{m}분 {s}초" if s > 0 else f"{m}분"
+        print(f"\n[안내] 현재 앞에 제조 대기 중인 음료가 총 {waiting_item_count}잔 있습니다.")
+        print(f"주문 완료 시 음료가 나오기까지 약 {time_text}이 소요될 예정입니다.")
+   
+        while True:
+            confirm = input("정말 결제를 진행하시겠습니까? (Y/N): ").strip().upper()
+            
+            if confirm in {"Y", "YES"}:
+                print("결제를 승인합니다...\n")
+                break  
+            elif confirm in {"N", "NO"}:
+                print("결제가 취소되었습니다. 주문 수정이나 취소를 할 수 있습니다.")
+                return   
+            else:
+                print("[오류] 잘못 입력하셨습니다. Y 또는 N으로 다시 입력해 주세요.")
+    
 
     try:
         store.pay_order(order.id, method, amount)
