@@ -210,6 +210,11 @@ def handle_pay(store: KioskStore, state: CLIState, args: list[str]) -> None:
 
     print(f"주문 #{order.id} 결제 완료 ({method}).")
 
+    receipt = store.get_receipt(order.id) 
+    if receipt:
+        print("\n[영수증 출력]")
+        print(receipt)
+
 
 def print_order(order) -> None:
     print(f"주문 #{order.id} ({format_status(order.status)})")
