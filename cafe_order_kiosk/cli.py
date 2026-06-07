@@ -135,6 +135,45 @@ def handle_order(store: KioskStore, state: CLIState, args: list[str]) -> None:
             print(str(exc))
             return
         print("항목이 삭제되었습니다.")
+
+    elif action in {"재주문", "reorder"}:
+        if state.current_order_id is None:
+            print("❌ 활성화된 세션이 없습니다. '주문 생성' 명령어를 통해 장바구니를 먼저 열어주세요.")
+            return
+            
+        old_order_id = parse_int_arg(tail, "이전_주문_id")
+        if old_order_id is None:
+            print("💡 사용법: 주문 재주문 <이전_주문_id>")
+            return
+            
+        
+        past_order_data = store.find_past_order(old_order_id)
+        if past_order_data is None:
+            print(f"🔍 기록 오류: 입력하신 과거 주문 내역(#{old_order_id})이 없거나 복사할 항목이 없습니다.")
+            return
+            
+        if not past_order_data.items:
+            print(f"⚠️ 경고: 해당 주문(#{old_order_id}) 내부에 복제할 항목이 존재하지 않습니다.")
+            return
+
+       
+        duplicated_items_count = 0
+        for legacy_item in past_order_data.items:
+            try:
+               
+                store.add_item(
+                    state.current_order_id, 
+                    getattr(legacy_item, 'menu_item_id', 1), 
+                    legacy_item.options
+                )
+                duplicated_items_count += 1
+                print(f"✨ [장바구니 추가] {legacy_item.name} x {legacy_item.quantity}개")
+            except ValueError as exc:
+                print(f"❌ 일부 항목 추가 실패 ({legacy_item.name}): {str(exc)}")
+                continue
+
+        print(f"🔄 [완료] 과거 주문 #{old_order_id}번으로부터 총 {duplicated_items_count}개의 항목을 현재 주문으로 복제해왔습니다.")
+
     elif action in {"조회", "show"}:
         if state.current_order_id is None:
             print("선택된 주문이 없습니다. 먼저 '주문 생성'을 사용하세요.")

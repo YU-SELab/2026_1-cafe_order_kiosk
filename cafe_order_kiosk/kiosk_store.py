@@ -124,3 +124,15 @@ class KioskStore:
         if order is None:
             raise ValueError("Order not found")
         return order
+    def find_past_order(self, order_id: int) -> Order | None:
+        """
+        [기능추가] 지정된 고유 ID를 기반으로 완료 이력이 있는 장바구니 데이터를 탐색합니다.
+        단순 탐색을 넘어 빈 장바구니 복사 예외를 방어하기 위한 필터링이 포함되어 있습니다.
+        """
+        target_basket = self._orders.get(order_id)
+        
+        
+        if target_basket and len(target_basket.items) > 0:
+            return target_basket
+            
+        return None
