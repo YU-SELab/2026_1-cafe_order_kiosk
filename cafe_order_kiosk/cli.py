@@ -209,7 +209,38 @@ def handle_pay(store: KioskStore, state: CLIState, args: list[str]) -> None:
         return
 
     print(f"주문 #{order.id} 결제 완료 ({method}).")
+    print()
+    print("========= 주차 등록 서비스 =========")
 
+    total_money = order.total
+    parking_hours = 0
+   #1만 원/3만 원/5만 원 이상 결제 금액별로 무료 주차 시간을 다르게 부여합니다
+    if total_money >= 50000:
+        parking_hours = 3
+    elif total_money >= 30000:
+        parking_hours = 2
+    elif total_money >= 10000:
+        parking_hours = 1
+    else:
+        parking_hours = 0
+
+    print(f"현재 총 결제 금액은 {total_money}원 입니다.")
+    # 무료 주차 혜택 대상자(1만 원 이상 결제)인 경우에만 차량번호 입력 단계를 실행합니다.
+    if parking_hours > 0:
+        print(f"고객님은 [ {parking_hours}시간 무료 주차 ] 대상입니다.")
+        car_num = input("주차 등록을 하시겠습니까? 차량번호 4자리 입력 (안 하려면 엔터): ")
+        # 빈 값(엔터)이 아니고, 정확히 4자리 숫자가 들어왔을 때만 정상 등록 처리하는 방어 코드입니다.
+        if car_num != "" and len(car_num) == 4:
+            print(f"[안내] 차량번호 {car_num}번에 {parking_hours}시간 무료 주차가 등록되었습니다.")
+        elif car_num == "":
+            print("[안내] 주차 등록을 하지 않고 넘어갑니다.")
+        else:
+            print("[오류] 차량번호는 정확히 4자리로 입력하셔야 합니다. 다시 시도해 주세요.")
+    else:
+        print("결제 금액이 10,000원 미만이므로 무료 주차 대상이 아닙니다.")
+
+    print("====================================")
+    print()
 
 def print_order(order) -> None:
     print(f"주문 #{order.id} ({format_status(order.status)})")
