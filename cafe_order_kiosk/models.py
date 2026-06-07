@@ -53,6 +53,8 @@ class Order:
     canceled_at: datetime | None = None
     note: str | None = None
     payment: Payment | None = None
+    order_type: str = "매장"  # "매장" 또는 "포장"
+    disposable_cup: bool | None = None  # 포장 주문 시 일회용품 포함 여부
 
     @property
     def total(self) -> int:
