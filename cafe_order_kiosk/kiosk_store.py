@@ -12,7 +12,7 @@ DEFAULT_MENU: tuple[MenuItem, ...] = (
     MenuItem(id=4, name="Cold Brew", price=4500, category="coffee"),
     MenuItem(id=5, name="Matcha Latte", price=4800, category="tea"),
     MenuItem(id=6, name="Chamomile Tea", price=3800, category="tea"),
-    MenuItem(id=7, name="Lemonade", price=4200, category="juice"),
+    MenuItem(id=7, name="Lemonade", price=4200, category="juice"),  
     MenuItem(id=8, name="Butter Croissant", price=3500, category="bakery"),
     MenuItem(id=9, name="Blueberry Muffin", price=3200, category="bakery"),
     MenuItem(id=10, name="Cheesecake", price=5200, category="dessert"),
@@ -74,12 +74,29 @@ class KioskStore:
         if not menu_item.is_available:
             raise ValueError("Menu item is not available")
 
+        #옵션 추가 가격
+        option_price = 0
+        options = options or []
+
+        #사이즈 추가 가격
+        if "L" in options:
+            option_price += 1000
+        elif "M" in options:
+            option_price += 500
+        #R은 추가 가격 없음
+
+        #샷 추가 가격
+        if menu_item.category == "coffee":
+            if "샷추가" in options:
+                option_price += 500
+
         order_item = OrderItem(
             menu_item_id=menu_item.id,
             name=menu_item.name,
             unit_price=menu_item.price,
             quantity=quantity,
-            options=options or [],
+            options=options,
+            options_price=option_price,# 옵션 가격을 OrderItem에 전달
         )
         order.items.append(order_item)
         return order

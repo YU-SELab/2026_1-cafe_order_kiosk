@@ -56,7 +56,7 @@ def print_help() -> None:
     print("\t메뉴")
     print("\t주문 생성 [메모]")
     print("\t주문 선택 <주문_id>")
-    print("\t주문 추가 <메뉴_id> <수량> [옵션]")
+    print("\t주문 추가 <메뉴_id> <수량>")
     print("\t주문 삭제 <라인번호>")
     print("\t주문 조회")
     print("\t주문 취소")
@@ -103,19 +103,40 @@ def handle_order(store: KioskStore, state: CLIState, args: list[str]) -> None:
             print("선택된 주문이 없습니다. 먼저 '주문 생성'을 사용하세요.")
             return
         if len(tail) < 2:
-            print("사용법: 주문 추가 <메뉴_id> <수량> [옵션]")
+            print("사용법: 주문 추가 <메뉴_id> <수량>") #옵션은 이후에 입력 받음
             return
         menu_id = parse_int_arg(tail[:1], "menu_id")
         quantity = parse_int_arg(tail[1:2], "qty")
         if menu_id is None or quantity is None:
             return
-
-        options_text = " ".join(tail[2:]).strip()
-        options = (
-            [option.strip() for option in options_text.split(",") if option.strip()]
-            if options_text
-            else []
-        )
+        #메뉴 항목과 옵션 처리
+        menu_item = store.get_menu_item(menu_id)
+        if menu_item is None:
+            print("메뉴 항목을 찾을 수 없습니다.")
+            return
+        options = []
+        #온도와 사이즈 옵션(coffee, tea, juice 카테고리에만 해당)
+        if menu_item.category in {"coffee", "tea", "juice"}:
+        #온도 옵션
+            temp = input("온도(HOT/ICE): ").strip().upper()
+            while temp not in {"HOT", "ICE"}:
+                print("HOT 또는 ICE를 입력하세요.")
+                temp = input("온도(HOT/ICE): ").strip().upper()
+            options.append(temp)
+        #사이즈 옵션
+            size = input("사이즈(R/M/L): ").strip().upper()
+            while size not in {"R", "M", "L"}:
+                print("R, L, M 중 하나를 입력하세요.")
+                size = input("사이즈(R/M/L): ").strip().upper()
+            options.append(size)
+        #샷 추가 옵션(coffee 카테고리에만 해당)
+        if menu_item.category == "coffee":
+            shot = input("샷 추가(Y/N): ").strip().upper()
+            while shot not in {"Y", "N"}:
+                print("Y 또는 N을 입력하세요.")
+                shot = input("샷 추가(Y/N): ").strip().upper()
+            if shot == "Y":
+                options.append("샷추가")
         try:
             store.add_item(state.current_order_id, menu_id, quantity, options)
         except ValueError as exc:

@@ -30,10 +30,11 @@ class OrderItem:
     unit_price: int
     quantity: int
     options: list[str] = field(default_factory=list)
+    options_price: int = 0 #추가 옵션 가격
 
     @property
     def line_total(self) -> int:
-        return self.unit_price * self.quantity
+        return (self.unit_price + self.options_price) * self.quantity #옵션 가격을 포함한 총액
 
 
 @dataclass(frozen=True)
