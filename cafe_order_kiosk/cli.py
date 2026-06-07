@@ -7,6 +7,36 @@ from cafe_order_kiosk.models import OrderStatus
 from cafe_order_kiosk.kiosk_store import KioskStore
 from cafe_order_kiosk.utils import format_money
 
+OPTION_MAP = {
+    "1": "샷 추가",
+    "2": "연하게",
+    "3": "얼음 추가",
+    "4": "얼음 빼기",
+    #추후 추가 가능
+}
+
+def parse_options(raw_args: list[str]) -> list[str]:
+    if not raw_args:
+        return []
+
+    options_text = " ".join(raw_args).strip()
+    if not options_text:
+        return []
+
+    result: list[str] = []
+
+    for token in options_text.split(","):
+        token = token.strip()
+        if not token:
+            continue
+
+        if token in OPTION_MAP:
+            result.append(OPTION_MAP[token])
+        else:
+            result.append(token)
+
+    return result
+
 
 @dataclass
 class CLIState:
@@ -57,6 +87,8 @@ def print_help() -> None:
     print("\t주문 생성 [메모]")
     print("\t주문 선택 <주문_id>")
     print("\t주문 추가 <메뉴_id> <수량> [옵션]")
+    print("\t  옵션 번호: 1=샷 추가, 2=연하게, 3=얼음 추가, 4=얼음 빼기")
+    print("\t  예시: 주문 추가 1 2 1,4 또는 1 2 샷 추가")
     print("\t주문 삭제 <라인번호>")
     print("\t주문 조회")
     print("\t주문 취소")
@@ -110,12 +142,8 @@ def handle_order(store: KioskStore, state: CLIState, args: list[str]) -> None:
         if menu_id is None or quantity is None:
             return
 
-        options_text = " ".join(tail[2:]).strip()
-        options = (
-            [option.strip() for option in options_text.split(",") if option.strip()]
-            if options_text
-            else []
-        )
+        options = parse_options(tail[2:])
+
         try:
             store.add_item(state.current_order_id, menu_id, quantity, options)
         except ValueError as exc:
