@@ -45,6 +45,9 @@ def run_cli() -> int:
             handle_orders(store, args)
         elif command in {"결제", "pay"}:
             handle_pay(store, state, args)
+        elif command in {"물", "water"}:
+            handle_water(store, state, args)
+
         else:
             print("알 수 없는 명령입니다. '도움말'을 입력하세요.")
     print("종료합니다.")
@@ -260,4 +263,43 @@ def format_status(status: OrderStatus) -> str:
         OrderStatus.PAID: "결제완료",
         OrderStatus.CANCELED: "취소",
     }
-    return status_map.get(status, status.value)
+    
+def handle_water(store: KioskStore, state: CLIState, args: list[str]) -> None:
+
+    # 현재 선택된 주문 번호가 있는지 확인
+    if state.current_order_id is None:
+        print("선택된 주문이 없습니다. 주문 및 결제 후 이용해 주세요.")
+        return
+
+    # 실제 주문 정보 가져오기
+    order = store.get_order(state.current_order_id)
+    if order is None:
+        print("주문 정보를 찾을 수 없습니다.")
+        return
+
+    # 결제 완료되었는지 확인
+    if order.status != OrderStatus.PAID:
+        print("결제가 완료되지 않은 주문입니다. 먼저 결제를 진행해 주세요.")
+        return
+
+    # 메뉴 한 개 이상 주문했는지 확인
+    if not order.items:
+        print("주문 내역이 비어 있습니다. 한 개 이상의 메뉴를 구매하신 고객만 이용 가능합니다.")
+        return
+
+    # 인자(냉수/온수) 입력 검증 및 물 제공
+    if not args or args[0] not in {"냉수", "온수"}:
+        print("사용법: 물 <냉수|온수>")
+        return
+
+    water_type = args[0]
+
+    temp_map = {
+        "냉수": "시원하게",
+        "온수": "따뜻하게"
+    }
+    
+    comment = temp_map[water_type]
+    
+    print(f"\n[급수대] 쪼르륵... {water_type} 나오는 중...")
+    print(f" 선택하신 {water_type} 바로 {comment} 준비해 드리겠습니다. ^^\n")
