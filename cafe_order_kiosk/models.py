@@ -11,6 +11,7 @@ class OrderStatus(str, Enum):
     OPEN = "open"
     PAID = "paid"
     CANCELED = "canceled"
+    REFUNDED = "refunded"
 
 
 @dataclass(frozen=True)
@@ -43,6 +44,13 @@ class Payment:
     paid_at: datetime
 
 
+@dataclass(frozen=True)
+class Refund:
+    amount: int
+    refunded_at: datetime
+    reason: str | None = None
+
+
 @dataclass
 class Order:
     id: int
@@ -51,8 +59,10 @@ class Order:
     created_at: datetime = field(default_factory=utc_now)
     paid_at: datetime | None = None
     canceled_at: datetime | None = None
+    refunded_at: datetime | None = None
     note: str | None = None
     payment: Payment | None = None
+    refund: Refund | None = None
 
     @property
     def total(self) -> int:
