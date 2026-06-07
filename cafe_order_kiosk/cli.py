@@ -39,6 +39,8 @@ def run_cli() -> int:
             print_help()
         elif command in {"메뉴", "menu"}:
             handle_menu(store)
+        elif command in {"고객", "customer"}:
+            handle_customer(store, args)
         elif command in {"주문", "order"}:
             handle_order(store, state, args)
         elif command in {"주문목록", "orders"}:
@@ -54,8 +56,11 @@ def run_cli() -> int:
 def print_help() -> None:
     print("명령어:")
     print("\t메뉴")
+    print("\t고객 등록 <연락처>")
+    print("\t고객 조회 <연락처>")
     print("\t주문 생성 [메모]")
     print("\t주문 선택 <주문_id>")
+    print("\t주문 고객 <연락처>")
     print("\t주문 추가 <메뉴_id> <수량> [옵션]")
     print("\t주문 삭제 <라인번호>")
     print("\t주문 조회")
@@ -76,9 +81,34 @@ def handle_menu(store: KioskStore) -> None:
         )
 
 
+def handle_customer(store: KioskStore, args: list[str]) -> None:
+    if len(args) < 2:
+        print("사용법: 고객 등록 <연락처> 또는 고객 조회 <연락처>")
+        return
+    
+    action, phone = args[0], args[1]
+    
+    if action in {"등록", "register"}:
+        try:
+            store.register_customer(phone)
+            print(f"고객({phone})이 등록되었습니다. (초기 등급: 브론즈)")
+        except ValueError as exc:
+            print(str(exc))
+    elif action in {"조회", "show"}:
+        customer = store.get_customer(phone)
+        if customer is None:
+            print("등록되지 않은 고객입니다.")
+        else:
+            print(f"고객 연락처: {customer.phone}")
+            print(f"누적 포인트: {format_money(customer.points)}P")
+            print(f"현재 등급: {customer.tier.value}")
+    else:
+        print("알 수 없는 고객 명령어입니다.")
+
+
 def handle_order(store: KioskStore, state: CLIState, args: list[str]) -> None:
     if not args:
-        print("주문 명령어: 생성, 선택, 추가, 삭제, 조회, 취소")
+        print("주문 명령어: 생성, 선택, 고객, 추가, 삭제, 조회, 취소")
         return
 
     action, tail = args[0], args[1:]
@@ -98,6 +128,19 @@ def handle_order(store: KioskStore, state: CLIState, args: list[str]) -> None:
             return
         state.current_order_id = order.id
         print(f"주문 #{order.id}를 선택했습니다.")
+    elif action in {"고객", "customer"}:
+        if state.current_order_id is None:
+            print("선택된 주문이 없습니다. 먼저 '주문 생성'을 사용하세요.")
+            return
+        if not tail:
+            print("사용법: 주문 고객 <연락처>")
+            return
+        phone = tail[0]
+        try:
+            store.set_order_customer(state.current_order_id, phone)
+            print(f"주문 #{state.current_order_id}에 고객({phone})이 연결되었습니다.")
+        except ValueError as exc:
+            print(str(exc))
     elif action in {"추가", "add"}:
         if state.current_order_id is None:
             print("선택된 주문이 없습니다. 먼저 '주문 생성'을 사용하세요.")
@@ -203,16 +246,24 @@ def handle_pay(store: KioskStore, state: CLIState, args: list[str]) -> None:
         amount = order.total
 
     try:
-        store.pay_order(order.id, method, amount)
+        order = store.pay_order(order.id, method, amount)
     except ValueError as exc:
         print(str(exc))
         return
 
     print(f"주문 #{order.id} 결제 완료 ({method}).")
+    
+    if order.customer_phone and order.earned_points > 0:
+        customer = store.get_customer(order.customer_phone)
+        if customer:
+            print(f"포인트 {format_money(order.earned_points)}P가 적립되었습니다. "
+                  f"(총 포인트: {format_money(customer.points)}P, 회원 등급: {customer.tier.value})")
 
 
 def print_order(order) -> None:
     print(f"주문 #{order.id} ({format_status(order.status)})")
+    if order.customer_phone:
+        print(f"연결된 고객: {order.customer_phone}")
     if order.note:
         print(f"메모: {order.note}")
     if not order.items:
@@ -253,6 +304,7 @@ def parse_status(raw: str) -> OrderStatus | None:
     if status is None:
         print("잘못된 상태입니다. 진행중, 결제완료, 취소 중에서 선택하세요.")
     return status
+
 
 def format_status(status: OrderStatus) -> str:
     status_map = {

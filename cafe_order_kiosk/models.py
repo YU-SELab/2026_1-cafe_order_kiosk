@@ -13,6 +13,30 @@ class OrderStatus(str, Enum):
     CANCELED = "canceled"
 
 
+class MembershipTier(str, Enum):
+    BRONZE = "브론즈"
+    SILVER = "실버"
+    GOLD = "골드"
+    VIP = "VIP"
+
+
+@dataclass
+class Customer:
+    phone: str
+    points: int = 0
+
+    @property
+    def tier(self) -> MembershipTier:
+        """적립된 누적 포인트를 기준으로 회원 등급을 산정합니다."""
+        if self.points >= 10000:
+            return MembershipTier.VIP
+        elif self.points >= 5000:
+            return MembershipTier.GOLD
+        elif self.points >= 1000:
+            return MembershipTier.SILVER
+        return MembershipTier.BRONZE
+
+
 @dataclass(frozen=True)
 class MenuItem:
     id: int
@@ -53,6 +77,8 @@ class Order:
     canceled_at: datetime | None = None
     note: str | None = None
     payment: Payment | None = None
+    customer_phone: str | None = None
+    earned_points: int = 0
 
     @property
     def total(self) -> int:
