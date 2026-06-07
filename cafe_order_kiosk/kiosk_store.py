@@ -3,7 +3,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 
 from cafe_order_kiosk.models import MenuItem, Order, OrderItem, OrderStatus, Payment
-from cafe_order_kiosk.utils import utc_now
+from cafe_order_kiosk.utils import utc_now,format_money
 
 DEFAULT_MENU: tuple[MenuItem, ...] = (
     MenuItem(id=1, name="Americano", price=3500, category="coffee"),
@@ -106,18 +106,40 @@ class KioskStore:
         return order
 
     def pay_order(self, order_id: int, method: str, amount: int) -> Order:
+            order = self._require_order(order_id)
+            if order.status is not OrderStatus.OPEN:
+                raise ValueError("Order is not open")
+            if not order.items:
+                raise ValueError("Order has no items")
+            if amount != order.total:
+                raise ValueError("Payment amount does not match total")
+
+            order.status = OrderStatus.PAID
+            order.paid_at = utc_now()
+            order.payment = Payment(method=method, amount=amount, paid_at=order.paid_at)
+            return order
+    def split_pay_order(self, order_id: int, num_people: int, methods: list[str]) -> Order:
         order = self._require_order(order_id)
         if order.status is not OrderStatus.OPEN:
             raise ValueError("Order is not open")
         if not order.items:
             raise ValueError("Order has no items")
-        if amount != order.total:
-            raise ValueError("Payment amount does not match total")
-
+        if num_people < 2:
+            raise ValueError("인원수는 2명 이상이어야 합니다")
+        if len(methods) != num_people:
+            raise ValueError("결제 수단 수가 인원수와 맞지 않습니다")
+        base_amount = order.total // num_people
+        remainder = order.total % num_people
+        payments = []
+        for i, method in enumerate(methods):
+            amount = base_amount + (1 if i < remainder else 0)
+            payments.append(Payment(method=method, amount=amount, paid_at=utc_now()))
+            print(f"  {i+1}번째 결제: {method} - {format_money(amount)}원")
         order.status = OrderStatus.PAID
         order.paid_at = utc_now()
-        order.payment = Payment(method=method, amount=amount, paid_at=order.paid_at)
+        order.payment = payments[0]
         return order
+       
 
     def _require_order(self, order_id: int) -> Order:
         order = self._orders.get(order_id)
