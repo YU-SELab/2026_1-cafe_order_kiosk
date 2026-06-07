@@ -45,6 +45,8 @@ def run_cli() -> int:
             handle_orders(store, args)
         elif command in {"결제", "pay"}:
             handle_pay(store, state, args)
+        elif command in {"환불", "refund"}:
+            handle_refund(store, state, args)
         else:
             print("알 수 없는 명령입니다. '도움말'을 입력하세요.")
     print("종료합니다.")
@@ -60,8 +62,9 @@ def print_help() -> None:
     print("\t주문 삭제 <라인번호>")
     print("\t주문 조회")
     print("\t주문 취소")
-    print("\t주문목록 목록 [진행중|결제완료|취소]")
+    print("\t주문목록 목록 [진행중|결제완료|취소|환불]")
     print("\t결제 <방법> [금액]")
+    print("\t환불 [주문_id] [사유]")
     print("\t도움말")
     print("\t종료")
 
@@ -160,7 +163,7 @@ def handle_order(store: KioskStore, state: CLIState, args: list[str]) -> None:
 
 def handle_orders(store: KioskStore, args: list[str]) -> None:
     if not args or args[0] not in {"list", "목록"}:
-        print("사용법: 주문목록 목록 [진행중|결제완료|취소]")
+        print("사용법: 주문목록 목록 [진행중|결제완료|취소|환불]")
         return
 
     status = None
@@ -211,6 +214,35 @@ def handle_pay(store: KioskStore, state: CLIState, args: list[str]) -> None:
     print(f"주문 #{order.id} 결제 완료 ({method}).")
 
 
+def handle_refund(store: KioskStore, state: CLIState, args: list[str]) -> None:
+    order_id = state.current_order_id
+    reason_tokens = args
+
+    # 첫 인자가 숫자면 주문 id로, 아니면 현재 주문에 대한 사유로 해석합니다.
+    if args:
+        try:
+            order_id = int(args[0])
+            reason_tokens = args[1:]
+        except ValueError:
+            order_id = state.current_order_id
+            reason_tokens = args
+
+    if order_id is None:
+        print("환불할 주문이 없습니다. 주문 id를 입력하거나 먼저 주문을 선택하세요.")
+        return
+
+    reason = " ".join(reason_tokens).strip() or None
+    try:
+        order = store.refund_order(order_id, reason)
+    except ValueError as exc:
+        print(str(exc))
+        return
+
+    amount = order.refund.amount if order.refund else order.total
+    reason_text = f" (사유: {order.refund.reason})" if order.refund and order.refund.reason else ""
+    print(f"주문 #{order.id} 환불 완료 - {format_money(amount)}{reason_text}.")
+
+
 def print_order(order) -> None:
     print(f"주문 #{order.id} ({format_status(order.status)})")
     if order.note:
@@ -226,6 +258,9 @@ def print_order(order) -> None:
             f" - {format_money(item.line_total)}"
         )
     print(f"합계: {format_money(order.total)}")
+    if order.status is OrderStatus.REFUNDED and order.refund:
+        reason = f" (사유: {order.refund.reason})" if order.refund.reason else ""
+        print(f"환불 금액: {format_money(order.refund.amount)}{reason}")
 
 
 def parse_int_arg(args: list[str], name: str) -> int | None:
@@ -245,13 +280,15 @@ def parse_status(raw: str) -> OrderStatus | None:
         "open": OrderStatus.OPEN,
         "paid": OrderStatus.PAID,
         "canceled": OrderStatus.CANCELED,
+        "refunded": OrderStatus.REFUNDED,
         "진행중": OrderStatus.OPEN,
         "결제완료": OrderStatus.PAID,
         "취소": OrderStatus.CANCELED,
+        "환불": OrderStatus.REFUNDED,
     }
     status = status_map.get(normalized)
     if status is None:
-        print("잘못된 상태입니다. 진행중, 결제완료, 취소 중에서 선택하세요.")
+        print("잘못된 상태입니다. 진행중, 결제완료, 취소, 환불 중에서 선택하세요.")
     return status
 
 def format_status(status: OrderStatus) -> str:
@@ -259,5 +296,6 @@ def format_status(status: OrderStatus) -> str:
         OrderStatus.OPEN: "진행중",
         OrderStatus.PAID: "결제완료",
         OrderStatus.CANCELED: "취소",
+        OrderStatus.REFUNDED: "환불",
     }
     return status_map.get(status, status.value)

@@ -2,7 +2,14 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
-from cafe_order_kiosk.models import MenuItem, Order, OrderItem, OrderStatus, Payment
+from cafe_order_kiosk.models import (
+    MenuItem,
+    Order,
+    OrderItem,
+    OrderStatus,
+    Payment,
+    Refund,
+)
 from cafe_order_kiosk.utils import utc_now
 
 DEFAULT_MENU: tuple[MenuItem, ...] = (
@@ -100,6 +107,8 @@ class KioskStore:
             return order
         if order.status is OrderStatus.PAID:
             raise ValueError("Paid order cannot be canceled")
+        if order.status is OrderStatus.REFUNDED:
+            raise ValueError("Refunded order cannot be canceled")
 
         order.status = OrderStatus.CANCELED
         order.canceled_at = utc_now()
@@ -117,6 +126,21 @@ class KioskStore:
         order.status = OrderStatus.PAID
         order.paid_at = utc_now()
         order.payment = Payment(method=method, amount=amount, paid_at=order.paid_at)
+        return order
+
+    def refund_order(self, order_id: int, reason: str | None = None) -> Order:
+        order = self._require_order(order_id)
+        if order.status is OrderStatus.REFUNDED:
+            raise ValueError("Order already refunded")
+        if order.status is not OrderStatus.PAID:
+            raise ValueError("Only paid orders can be refunded")
+
+        refunded_at = utc_now()
+        amount = order.payment.amount if order.payment is not None else order.total
+
+        order.status = OrderStatus.REFUNDED
+        order.refunded_at = refunded_at
+        order.refund = Refund(amount=amount, refunded_at=refunded_at, reason=reason)
         return order
 
     def _require_order(self, order_id: int) -> Order:
