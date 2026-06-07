@@ -45,6 +45,8 @@ def run_cli() -> int:
             handle_orders(store, args)
         elif command in {"결제", "pay"}:
             handle_pay(store, state, args)
+        elif command in {"영수증", "receipt"}:
+            handle_receipt(store, state, args)
         else:
             print("알 수 없는 명령입니다. '도움말'을 입력하세요.")
     print("종료합니다.")
@@ -62,6 +64,7 @@ def print_help() -> None:
     print("\t주문 취소")
     print("\t주문목록 목록 [진행중|결제완료|취소]")
     print("\t결제 <방법> [금액]")
+    print("\t영수증 [주문_id]")
     print("\t도움말")
     print("\t종료")
 
@@ -203,12 +206,95 @@ def handle_pay(store: KioskStore, state: CLIState, args: list[str]) -> None:
         amount = order.total
 
     try:
-        store.pay_order(order.id, method, amount)
+        paid_order = store.pay_order(order.id, method, amount)
     except ValueError as exc:
         print(str(exc))
         return
 
     print(f"주문 #{order.id} 결제 완료 ({method}).")
+    print()
+    print_receipt(paid_order)
+
+
+def handle_receipt(store: KioskStore, state: CLIState, args: list[str]) -> None:
+    if args:
+        order_id = parse_int_arg(args[:1], "order_id")
+        if order_id is None:
+            return
+        order = store.get_order(order_id)
+        if order is None:
+            print("주문을 찾을 수 없습니다.")
+            return
+    else:
+        if state.current_order_id is None:
+            print("선택된 주문이 없습니다. 먼저 '주문 생성'을 사용하세요.")
+            return
+        order = store.get_order(state.current_order_id)
+        if order is None:
+            print("주문을 찾을 수 없습니다.")
+            return
+
+    if order.status is not OrderStatus.PAID:
+        print("결제 완료된 주문만 영수증을 출력할 수 있습니다.")
+        return
+
+    print_receipt(order)
+
+
+def print_receipt(order) -> None:
+    WIDTH = 36
+    SEP = "─" * WIDTH
+
+    def center(text: str) -> str:
+        return text.center(WIDTH)
+
+    def row(label: str, value: str) -> str:
+        gap = WIDTH - len(label) - len(value)
+        return label + " " * max(gap, 1) + value
+
+    print(SEP)
+    print(center("☕ Cafe Order Kiosk"))
+    print(center("영수증"))
+    print(SEP)
+
+    paid_at_str = (
+        order.paid_at.astimezone().strftime("%Y-%m-%d %H:%M:%S")
+        if order.paid_at
+        else "-"
+    )
+    print(f"  주문번호  : #{order.id}")
+    print(f"  결제일시  : {paid_at_str}")
+    if order.note:
+        print(f"  메모      : {order.note}")
+
+    print(SEP)
+    print(f"  {'메뉴':<18} {'수량':>3} {'금액':>9}")
+    print(SEP)
+
+    for item in order.items:
+        options = f" [{', '.join(item.options)}]" if item.options else ""
+        name_with_opts = item.name + options
+        # 이름이 길면 다음 줄로 분리
+        if len(name_with_opts) > 18:
+            print(f"  {name_with_opts}")
+            print(f"  {'':18} {item.quantity:>3} {format_money(item.line_total):>9}")
+        else:
+            print(
+                f"  {name_with_opts:<18} {item.quantity:>3}"
+                f" {format_money(item.line_total):>9}"
+            )
+
+    print(SEP)
+    print(f"  {'합  계':<18} {'':>3} {format_money(order.total):>9}")
+
+    if order.payment:
+        print(SEP)
+        print(f"  결제수단  : {order.payment.method}")
+        print(f"  결제금액  : {format_money(order.payment.amount)} 원")
+
+    print(SEP)
+    print(center("감사합니다! 또 방문해 주세요 :)"))
+    print(SEP)
 
 
 def print_order(order) -> None:
