@@ -2,8 +2,8 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
-from cafe_order_kiosk.models import MenuItem, Order, OrderItem, OrderStatus, Payment
-from cafe_order_kiosk.utils import utc_now
+from models import MenuItem, Order, OrderItem, OrderStatus, Payment
+from utils import utc_now, format_money, format_datetime
 
 DEFAULT_MENU: tuple[MenuItem, ...] = (
     MenuItem(id=1, name="Americano", price=3500, category="coffee"),
@@ -26,7 +26,7 @@ class KioskStore:
         self._next_order_id = 1
 
     @classmethod
-    def with_default_menu(cls) -> KioskStore:
+    def with_default_menu(cls) -> "KioskStore":
         return cls(menu_items=DEFAULT_MENU)
 
     def list_menu(self, only_available: bool = True) -> list[MenuItem]:
@@ -118,6 +118,41 @@ class KioskStore:
         order.paid_at = utc_now()
         order.payment = Payment(method=method, amount=amount, paid_at=order.paid_at)
         return order
+
+    def build_receipt(self, order_id: int) -> str:
+        order = self._require_order(order_id)
+
+        if order.status is not OrderStatus.PAID:
+            raise ValueError("Receipt is available only for paid orders")
+
+        lines: list[str] = []
+        lines.append("=" * 32)
+        lines.append("           영수증")
+        lines.append("=" * 32)
+        lines.append(f"주문번호: {order.id}")
+        lines.append(f"주문상태: {order.status.value}")
+        lines.append(f"주문시각: {format_datetime(order.created_at)}")
+        lines.append(f"결제시각: {format_datetime(order.paid_at)}")
+        lines.append("-" * 32)
+
+        for item in order.items:
+            option_text = f" [{', '.join(item.options)}]" if item.options else ""
+            lines.append(
+                f"{item.name}{option_text} x{item.quantity} - {format_money(item.line_total)}"
+            )
+
+        lines.append("-" * 32)
+        lines.append(f"총 수량: {order.item_count}")
+        lines.append(f"합계: {format_money(order.total)}")
+
+        if order.payment:
+            lines.append(f"결제수단: {order.payment.method}")
+
+        if order.note:
+            lines.append(f"메모: {order.note}")
+
+        lines.append("=" * 32)
+        return "\n".join(lines)
 
     def _require_order(self, order_id: int) -> Order:
         order = self._orders.get(order_id)

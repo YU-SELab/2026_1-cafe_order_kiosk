@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from enum import Enum
 
-from cafe_order_kiosk.utils import utc_now
+from utils import utc_now
 
 
 class OrderStatus(str, Enum):
@@ -57,3 +57,7 @@ class Order:
     @property
     def total(self) -> int:
         return sum(item.line_total for item in self.items)
+
+    @property
+    def item_count(self) -> int:
+        return sum(item.quantity for item in self.items)
