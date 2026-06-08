@@ -1,5 +1,5 @@
 from __future__ import annotations
-
+import random
 import shlex
 from dataclasses import dataclass
 
@@ -43,6 +43,8 @@ def run_cli() -> int:
             handle_order(store, state, args)
         elif command in {"주문목록", "orders"}:
             handle_orders(store, args)
+        elif command in {"추천", "recommend"}:
+            handle_recommend(store)
         elif command in {"결제", "pay"}:
             handle_pay(store, state, args)
         else:
@@ -62,8 +64,10 @@ def print_help() -> None:
     print("\t주문 취소")
     print("\t주문목록 목록 [진행중|결제완료|취소]")
     print("\t결제 <방법> [금액]")
+    print("\t추천")
     print("\t도움말")
     print("\t종료")
+   
 
 
 def handle_menu(store: KioskStore) -> None:
@@ -75,7 +79,13 @@ def handle_menu(store: KioskStore) -> None:
             f"{description}"
         )
 
-
+def handle_recommend(store: KioskStore) -> None:
+    menu = store.list_menu()
+    if not menu:
+        print("추천할 메뉴가 없습니다.")
+        return
+    item = random.choice(menu)
+    print(f"오늘의 추천 메뉴: {item.name} ({item.category}) - {format_money(item.price)}원")
 def handle_order(store: KioskStore, state: CLIState, args: list[str]) -> None:
     if not args:
         print("주문 명령어: 생성, 선택, 추가, 삭제, 조회, 취소")
@@ -179,7 +189,6 @@ def handle_orders(store: KioskStore, args: list[str]) -> None:
             f"  #{order.id} {format_status(order.status)} - {format_money(order.total)}"
         )
 
-
 def handle_pay(store: KioskStore, state: CLIState, args: list[str]) -> None:
     if state.current_order_id is None:
         print("선택된 주문이 없습니다. 먼저 '주문 생성'을 사용하세요.")
@@ -187,6 +196,15 @@ def handle_pay(store: KioskStore, state: CLIState, args: list[str]) -> None:
     if not args:
         print("사용법: 결제 <방법> [금액]")
         return
+
+    menu = store.list_menu()
+    if menu:
+        item = random.choice(menu)
+        print(f"💡 결제 전 추천 메뉴: {item.name} ({item.category}) - {format_money(item.price)}원")
+        answer = input("추천 메뉴를 주문에 추가하시겠습니까? (예/아니오): ").strip()
+        if answer in {"예", "y", "yes"}:
+            store.add_item(state.current_order_id, item.id, 1)
+            print(f"{item.name} 추가되었습니다!")
 
     method = args[0]
     amount = None
@@ -209,7 +227,6 @@ def handle_pay(store: KioskStore, state: CLIState, args: list[str]) -> None:
         return
 
     print(f"주문 #{order.id} 결제 완료 ({method}).")
-
 
 def print_order(order) -> None:
     print(f"주문 #{order.id} ({format_status(order.status)})")
