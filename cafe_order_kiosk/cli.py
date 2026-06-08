@@ -45,6 +45,8 @@ def run_cli() -> int:
             handle_orders(store, args)
         elif command in {"결제", "pay"}:
             handle_pay(store, state, args)
+        elif command in {"리뷰", "review"}:
+            handle_review(store, state)
         else:
             print("알 수 없는 명령입니다. '도움말'을 입력하세요.")
     print("종료합니다.")
@@ -62,9 +64,34 @@ def print_help() -> None:
     print("\t주문 취소")
     print("\t주문목록 목록 [진행중|결제완료|취소]")
     print("\t결제 <방법> [금액]")
+    # [수정] 도움말 목록에 리뷰 이벤트 명령어 추가
+    print("\t리뷰 (리뷰 이벤트 참여 시 입력하세요)")
     print("\t도움말")
     print("\t종료")
 
+def handle_review(store: KioskStore, state: CLIState) -> None:
+    if state.current_order_id is None:
+        print("선택된 주문이 없습니다. 먼저 '주문 생성'을 사용하세요.")
+        return
+    
+    # 메뉴에 등록된 쿠키 ID가 1, 2, 3번이라고 가정
+    # 사용자가 번호를 선택하면 해당 ID를 그대로 사용합니다.
+    print("리뷰 이벤트에 참여해주셔서 감사합니다! 쿠키 하나를 선택해주세요:")
+    print("1. 초코 쿠키\n2. 아몬드 쿠키\n3. 버터 쿠키")
+    
+    choice = input("선택 (숫자 1-3): ").strip()
+    
+    if choice in ["1", "2", "3"]:
+        menu_id = int(choice)
+        try:
+            # 사용자가 선택한 번호(menu_id)를 그대로 넣습니다.
+            # 옵션으로 "리뷰 이벤트"를 추가하여 구분하기 쉽게 합니다.
+            store.add_item(state.current_order_id, menu_id, 1, ["리뷰 이벤트"])
+            print(f"{choice}번 쿠키가 주문에 추가되었습니다!")
+        except Exception as exc:
+            print(f"추가 실패: {exc}")
+    else:
+        print("1, 2, 3 중에서 선택해주세요.")
 
 def handle_menu(store: KioskStore) -> None:
     print("메뉴:")
