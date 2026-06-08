@@ -54,7 +54,7 @@ def run_cli() -> int:
 def print_help() -> None:
     print("명령어:")
     print("\t메뉴")
-    print("\t주문 생성 [메모]")
+    print("\t주문 생성 [매장|포장] [메모]")
     print("\t주문 선택 <주문_id>")
     print("\t주문 추가 <메뉴_id> <수량> [옵션]")
     print("\t주문 삭제 <라인번호>")
@@ -84,10 +84,26 @@ def handle_order(store: KioskStore, state: CLIState, args: list[str]) -> None:
     action, tail = args[0], args[1:]
 
     if action in {"생성", "new"}:
-        note = " ".join(tail).strip() if tail else None
-        order = store.create_order(note=note)
-        state.current_order_id = order.id
-        print(f"주문 #{order.id}가 생성되었습니다.")
+        order_type = "매장"
+        note_tokens = tail
+        
+        if tail and tail[0] in {"매장", "포장"}:
+            order_type = tail[0]
+            note_tokens = tail[1:]
+
+            note = " ".join(note_tokens).strip() if note_tokens else None
+
+            order = store.create_order(
+                note=note,
+                order_type=order_type,
+            )
+
+            state.current_order_id = order.id
+
+            print(
+                f"주문 #{order.id}가 생성되었습니다. "
+                f"이용 방식: {order.order_type}"
+            )
     elif action in {"선택", "select"}:
         order_id = parse_int_arg(tail, "order_id")
         if order_id is None:
@@ -213,6 +229,7 @@ def handle_pay(store: KioskStore, state: CLIState, args: list[str]) -> None:
 
 def print_order(order) -> None:
     print(f"주문 #{order.id} ({format_status(order.status)})")
+    print(f"이용 방식: {order.order_type}")
     if order.note:
         print(f"메모: {order.note}")
     if not order.items:
