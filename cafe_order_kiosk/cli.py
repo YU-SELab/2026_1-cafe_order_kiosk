@@ -43,6 +43,8 @@ def run_cli() -> int:
             handle_order(store, state, args)
         elif command in {"주문목록", "orders"}:
             handle_orders(store, args)
+        elif command in {"쿠폰", "coupon"}:
+            handle_coupon(store, state, args)
         elif command in {"결제", "pay"}:
             handle_pay(store, state, args)
         else:
@@ -61,6 +63,8 @@ def print_help() -> None:
     print("\t주문 조회")
     print("\t주문 취소")
     print("\t주문목록 목록 [진행중|결제완료|취소]")
+    print("\t쿠폰 적용 <쿠폰코드>")
+    print("\t쿠폰 취소")
     print("\t결제 <방법> [금액]")
     print("\t도움말")
     print("\t종료")
@@ -158,6 +162,50 @@ def handle_order(store: KioskStore, state: CLIState, args: list[str]) -> None:
         print("알 수 없는 주문 명령어입니다.")
 
 
+def handle_coupon(store: KioskStore, state: CLIState, args: list[str]) -> None:
+    """현재 선택된 주문의 할인 쿠폰을 적용하거나 취소한다."""
+
+    if not args or args[0] not in {"적용", "apply", "취소", "remove"}:
+        print("사용법: 쿠폰 적용 <쿠폰코드> 또는 쿠폰 취소")
+        return
+
+    if state.current_order_id is None:
+        print("선택된 주문이 없습니다. 먼저 '주문 생성'을 사용하세요.")
+        return
+
+    action = args[0]
+
+    if action in {"적용", "apply"}:
+        coupon_args = args[1:]
+        if len(coupon_args) != 1:
+            print("사용법: 쿠폰 적용 <쿠폰코드>")
+            return
+
+        coupon_code = coupon_args[0]
+
+        try:
+            order = store.apply_coupon(state.current_order_id, coupon_code)
+        except ValueError as exc:
+            print(str(exc))
+            return
+
+        # 쿠폰 적용 후 실제 결제 예정 금액을 함께 안내
+        print(f"쿠폰 {order.coupon_code} 적용 완료")
+        print(f"할인 금액: -{format_money(order.discount_amount)}")
+        print(f"결제 예정 금액: {format_money(order.payable_total)}")
+        return
+
+    try:
+        order = store.remove_coupon(state.current_order_id)
+    except ValueError as exc:
+        print(str(exc))
+        return
+
+    # 쿠폰 취소 후 원래 주문 합계로 결제 금액이 복구된다.
+    print("쿠폰 적용이 취소되었습니다.")
+    print(f"결제 예정 금액: {format_money(order.payable_total)}")
+
+
 def handle_orders(store: KioskStore, args: list[str]) -> None:
     if not args or args[0] not in {"list", "목록"}:
         print("사용법: 주문목록 목록 [진행중|결제완료|취소]")
@@ -175,8 +223,9 @@ def handle_orders(store: KioskStore, args: list[str]) -> None:
         return
 
     for order in orders:
+        amount = getattr(order, "payable_total", order.total)
         print(
-            f"  #{order.id} {format_status(order.status)} - {format_money(order.total)}"
+            f"  #{order.id} {format_status(order.status)} - {format_money(amount)}"
         )
 
 
@@ -200,7 +249,8 @@ def handle_pay(store: KioskStore, state: CLIState, args: list[str]) -> None:
         print("주문을 찾을 수 없습니다.")
         return
     if amount is None:
-        amount = order.total
+        # 쿠폰이 적용된 경우 할인 후 금액을 기본 결제 금액으로 사용
+        amount = order.payable_total
 
     try:
         store.pay_order(order.id, method, amount)
@@ -225,7 +275,14 @@ def print_order(order) -> None:
             f"  {idx}. {item.name}{options} x{item.quantity}"
             f" - {format_money(item.line_total)}"
         )
+
     print(f"합계: {format_money(order.total)}")
+
+    # 쿠폰이 적용된 주문은 할인 정보와 최종 결제 예정 금액을 표시
+    if order.coupon_code is not None:
+        print(f"적용 쿠폰: {order.coupon_code}")
+        print(f"할인: -{format_money(order.discount_amount)}")
+        print(f"결제 예정 금액: {format_money(order.payable_total)}")
 
 
 def parse_int_arg(args: list[str], name: str) -> int | None:
@@ -253,6 +310,7 @@ def parse_status(raw: str) -> OrderStatus | None:
     if status is None:
         print("잘못된 상태입니다. 진행중, 결제완료, 취소 중에서 선택하세요.")
     return status
+
 
 def format_status(status: OrderStatus) -> str:
     status_map = {
