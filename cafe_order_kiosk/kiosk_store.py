@@ -38,13 +38,19 @@ class KioskStore:
     def get_menu_item(self, menu_item_id: int) -> MenuItem | None:
         return self._menu.get(menu_item_id)
 
-    def create_order(self, note: str | None = None) -> Order:
+    def create_order(self, note: str | None = None, pickup_time: str | None = None) -> Order:
         order_id = self._next_order_id
         self._next_order_id += 1
 
-        order = Order(id=order_id, note=note)
+        order = Order(id=order_id, note=note, pickup_time=pickup_time)
         self._orders[order_id] = order
         return order
+
+    def list_pickup_orders(self) -> list[Order]:
+        return sorted(
+            [o for o in self._orders.values() if o.pickup_time is not None],
+            key=lambda o: (o.pickup_time, o.id),
+        )
 
     def list_orders(self, status: OrderStatus | None = None) -> list[Order]:
         orders: Iterable[Order] = self._orders.values()
