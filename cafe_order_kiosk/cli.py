@@ -1,9 +1,10 @@
 from __future__ import annotations
 
+import hashlib
 import shlex
 from dataclasses import dataclass
 
-from cafe_order_kiosk.models import OrderStatus
+from cafe_order_kiosk.models import Order, OrderStatus
 from cafe_order_kiosk.kiosk_store import KioskStore
 from cafe_order_kiosk.utils import format_money
 
@@ -45,6 +46,8 @@ def run_cli() -> int:
             handle_orders(store, args)
         elif command in {"결제", "pay"}:
             handle_pay(store, state, args)
+        elif command in {"영수증", "receipt"}:
+            handle_receipt(store, state)
         else:
             print("알 수 없는 명령입니다. '도움말'을 입력하세요.")
     print("종료합니다.")
@@ -62,6 +65,7 @@ def print_help() -> None:
     print("\t주문 취소")
     print("\t주문목록 목록 [진행중|결제완료|취소]")
     print("\t결제 <방법> [금액]")
+    print("\t영수증")
     print("\t도움말")
     print("\t종료")
 
@@ -203,12 +207,13 @@ def handle_pay(store: KioskStore, state: CLIState, args: list[str]) -> None:
         amount = order.total
 
     try:
-        store.pay_order(order.id, method, amount)
+        paid_order = store.pay_order(order.id, method, amount)
     except ValueError as exc:
         print(str(exc))
         return
 
-    print(f"주문 #{order.id} 결제 완료 ({method}).")
+    print(f"주문 #{paid_order.id} 결제 완료 ({method}).")
+    print_receipt(paid_order)
 
 
 def print_order(order) -> None:
@@ -261,3 +266,74 @@ def format_status(status: OrderStatus) -> str:
         OrderStatus.CANCELED: "취소",
     }
     return status_map.get(status, status.value)
+
+
+def handle_receipt(store: KioskStore, state: CLIState) -> None:
+    """현재 선택된 주문의 영수증을 출력한다."""
+
+    if state.current_order_id is None:
+        print("선택된 주문이 없습니다. 먼저 '주문 생성' 또는 '주문 선택 <주문_id>'을 사용하세요.")
+        return
+
+    order = store.get_order(state.current_order_id)
+    if order is None:
+        print("주문을 찾을 수 없습니다.")
+        return
+
+    # 결제 완료된 주문만 영수증 출력 가능
+    if order.status is not OrderStatus.PAID:
+        print("결제 완료된 주문만 영수증을 출력할 수 있습니다.")
+        return
+
+    print_receipt(order)
+
+
+def print_receipt(order: Order) -> None:
+    """결제 완료된 주문 정보를 영수증 형태로 출력한다."""
+
+    if order.payment is None:
+        print("결제 정보가 없어 영수증을 출력할 수 없습니다.")
+        return
+
+    receipt_code = generate_receipt_code(order)
+
+    print()
+    print("=" * 30)
+    print("          영수증")
+    print("=" * 30)
+
+    print(f"전자영수증 번호: {receipt_code}")
+    print(f"주문번호: #{order.id}")
+    print(f"결제상태: {format_status(order.status)}")
+    print(f"결제수단: {order.payment.method}")
+
+    # 결제 시간이 있는 경우에만 출력
+    if order.paid_at is not None:
+        print(f"결제시간: {order.paid_at.strftime('%Y-%m-%d %H:%M:%S')}")
+
+    print("-" * 30)
+
+    # 주문 항목별 상품명, 수량, 금액 출력
+    for idx, item in enumerate(order.items, start=1):
+        options = f" [{', '.join(item.options)}]" if item.options else ""
+
+        print(f"{idx}. {item.name}{options} x{item.quantity}")
+        print(f"   {format_money(item.unit_price)} x {item.quantity} = {format_money(item.line_total)}")
+
+    print("-" * 30)
+    print(f"합계: {format_money(order.total)}")
+    print(f"결제금액: {format_money(order.payment.amount)}")
+    print("=" * 30)
+    print()
+
+
+def generate_receipt_code(order: Order) -> str:
+    """주문 정보를 기반으로 전자영수증 확인번호를 생성한다."""
+
+    paid_at = order.paid_at.isoformat() if order.paid_at is not None else "unpaid"
+    raw_text = f"{order.id}-{order.total}-{paid_at}"
+
+    # 주문번호, 결제금액, 결제시간을 조합해 짧은 확인 코드를 만든다.
+    hash_value = hashlib.sha256(raw_text.encode("utf-8")).hexdigest()[:8].upper()
+
+    return f"R-{order.id:04d}-{hash_value}"
