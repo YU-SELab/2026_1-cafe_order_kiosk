@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+# 랜덤 메뉴 매칭을 위함
+import random
 import shlex
 from dataclasses import dataclass
 
@@ -45,6 +47,9 @@ def run_cli() -> int:
             handle_orders(store, args)
         elif command in {"결제", "pay"}:
             handle_pay(store, state, args)
+        # 랜덤 메뉴 매칭 명령어 추가
+        elif command in {"랜덤", "random"}:
+            handle_random(store, state, args)
         else:
             print("알 수 없는 명령입니다. '도움말'을 입력하세요.")
     print("종료합니다.")
@@ -64,6 +69,44 @@ def print_help() -> None:
     print("\t결제 <방법> [금액]")
     print("\t도움말")
     print("\t종료")
+
+def handle_random(store: KioskStore, state: CLIState, args: list[str]) -> None:
+    # 판매 가능한 메뉴 목록 가져오기
+    available_menu = store.list_menu(only_available=True)
+    if not available_menu:
+        print("현재 주문 가능한 메뉴가 없습니다.")
+        return
+    # 수량 받기
+    quantity = 1
+    if args:
+        parsed_qty = parse_int_arg(args[:1], "수량")
+        if parsed_qty is None:
+            return
+        if parsed_qty < 1:
+            print("수량은 1 이상이어야 합니다.")
+            return
+        quantity = parsed_qty
+    # 랜덤 메뉴 선택
+    random_item = random.choice(available_menu)
+    # 랜덤 메뉴 주문 의사 묻기
+    confirm = input(f"랜덤 추천 : {random_item.name} {quantity}잔/개를 주문하시겠습니까? (y/n) ").strip().lower()
+    if confirm not in {"y", "yes"}:
+        print("랜덤 주문이 취소되었습니다.")
+        return
+    # 주문 생성 또는 현재 주문에 추가
+    if state.current_order_id is None:
+        order = store.create_order(note = "랜덤 주문")
+        state.current_order_id = order.id
+        print(f"주문 #{order.id}가 생성되었습니다.")
+
+    try:
+        store.add_item(order_id=state.current_order_id,
+                       menu_item_id=random_item.id,
+                       quantity=quantity,
+                       options=[])
+        print(f"{random_item.name} {quantity}잔/개가 주문에 추가되었습니다.")
+    except ValueError as exc:
+        print(f"오류가 발생했습니다: {str(exc)}")
 
 
 def handle_menu(store: KioskStore) -> None:
