@@ -5,6 +5,7 @@ from dataclasses import dataclass
 
 from cafe_order_kiosk.models import OrderStatus
 from cafe_order_kiosk.kiosk_store import KioskStore
+from cafe_order_kiosk.receipt import render_receipt
 from cafe_order_kiosk.utils import format_money
 
 
@@ -60,6 +61,7 @@ def print_help() -> None:
     print("\t주문 삭제 <라인번호>")
     print("\t주문 조회")
     print("\t주문 취소")
+    print("\t주문 영수증")
     print("\t주문목록 목록 [진행중|결제완료|취소]")
     print("\t결제 <방법> [금액]")
     print("\t도움말")
@@ -78,7 +80,7 @@ def handle_menu(store: KioskStore) -> None:
 
 def handle_order(store: KioskStore, state: CLIState, args: list[str]) -> None:
     if not args:
-        print("주문 명령어: 생성, 선택, 추가, 삭제, 조회, 취소")
+        print("주문 명령어: 생성, 선택, 추가, 삭제, 조회, 취소, 영수증")
         return
 
     action, tail = args[0], args[1:]
@@ -154,6 +156,15 @@ def handle_order(store: KioskStore, state: CLIState, args: list[str]) -> None:
             print(str(exc))
             return
         print(f"주문 #{order.id}가 취소되었습니다.")
+    elif action in {"영수증", "receipt"}:
+        if state.current_order_id is None:
+            print("선택된 주문이 없습니다. 먼저 '주문 생성'을 사용하세요.")
+            return
+        order = store.get_order(state.current_order_id)
+        if order is None:
+            print("주문을 찾을 수 없습니다.")
+            return
+        print(render_receipt(order))
     else:
         print("알 수 없는 주문 명령어입니다.")
 
