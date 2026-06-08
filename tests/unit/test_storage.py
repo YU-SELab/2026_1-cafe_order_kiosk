@@ -17,6 +17,19 @@ def test_create_order_and_add_items_total() -> None:
     assert order.status is OrderStatus.OPEN
 
 
+def test_list_menu_filters_by_category_case_insensitive() -> None:
+    store = KioskStore.with_default_menu()
+
+    items = store.list_menu(category="COFFEE")
+
+    assert [item.name for item in items] == [
+        "Americano",
+        "Latte",
+        "Cappuccino",
+        "Cold Brew",
+    ]
+
+
 def test_remove_item_updates_total() -> None:
     store = KioskStore.with_default_menu()
     order = store.create_order()

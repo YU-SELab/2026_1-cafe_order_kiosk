@@ -29,10 +29,22 @@ class KioskStore:
     def with_default_menu(cls) -> KioskStore:
         return cls(menu_items=DEFAULT_MENU)
 
-    def list_menu(self, only_available: bool = True) -> list[MenuItem]:
+    def list_menu(
+        self,
+        only_available: bool = True,
+        category: str | None = None,
+    ) -> list[MenuItem]:
         items: Iterable[MenuItem] = self._menu.values()
         if only_available:
             items = [item for item in items if item.is_available]
+        if category is not None:
+            normalized_category = category.casefold()
+            items = [
+                item
+                for item in items
+                if item.category is not None
+                and item.category.casefold() == normalized_category
+            ]
         return sorted(items, key=lambda item: item.id)
 
     def get_menu_item(self, menu_item_id: int) -> MenuItem | None:
