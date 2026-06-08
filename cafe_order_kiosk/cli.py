@@ -4,7 +4,7 @@ import shlex
 from dataclasses import dataclass
 
 from cafe_order_kiosk.models import OrderStatus
-from cafe_order_kiosk.kiosk_store import KioskStore
+from cafe_order_kiosk.json_store import JsonKioskStore
 from cafe_order_kiosk.utils import format_money
 
 
@@ -13,8 +13,8 @@ class CLIState:
     current_order_id: int | None = None
 
 
-def run_cli() -> int:
-    store = KioskStore.with_default_menu()
+def run_cli(orders_file: str = "orders.json") -> int:
+    store = JsonKioskStore.with_default_menu(path=orders_file)
     state = CLIState()
 
     print("카페 주문 키오스크")
