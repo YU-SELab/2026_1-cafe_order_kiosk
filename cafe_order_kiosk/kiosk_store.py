@@ -106,11 +106,21 @@ class KioskStore:
         return order
 
     def pay_order(self, order_id: int, method: str, amount: int) -> Order:
+        """주문 결제를 처리하고 입력 금액이 주문 합계와 맞는지 검증합니다."""
         order = self._require_order(order_id)
         if order.status is not OrderStatus.OPEN:
             raise ValueError("Order is not open")
         if not order.items:
             raise ValueError("Order has no items")
+
+        # 입력 금액이 부족한 경우 필요한 금액과 부족 금액을 함께 안내합니다.
+        if amount < order.total:
+            shortage = order.total - amount
+            raise ValueError(
+                f"Payment amount does not match total. "
+                f"Required: {order.total}, Paid: {amount}, Shortage: {shortage}"
+            )
+
         if amount != order.total:
             raise ValueError("Payment amount does not match total")
 
