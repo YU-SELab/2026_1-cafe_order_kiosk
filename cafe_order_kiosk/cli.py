@@ -41,6 +41,8 @@ def run_cli() -> int:
             handle_menu(store)
         elif command in {"주문", "order"}:
             handle_order(store, state, args)
+        elif command in {"랜덤디저트", "random-dessert"}:
+            handle_random_dessert(store, state, args)
         elif command in {"주문목록", "orders"}:
             handle_orders(store, args)
         elif command in {"결제", "pay"}:
@@ -57,6 +59,7 @@ def print_help() -> None:
     print("\t주문 생성 [메모]")
     print("\t주문 선택 <주문_id>")
     print("\t주문 추가 <메뉴_id> <수량> [옵션]")
+    print("\t랜덤디저트 <수량>")
     print("\t주문 삭제 <라인번호>")
     print("\t주문 조회")
     print("\t주문 취소")
@@ -261,3 +264,24 @@ def format_status(status: OrderStatus) -> str:
         OrderStatus.CANCELED: "취소",
     }
     return status_map.get(status, status.value)
+
+def handle_random_dessert(store: KioskStore, state: CLIState, args: list[str]) -> None:
+    if state.current_order_id is None:
+        print("선택된 주문이 없습니다. 먼저 '주문 생성'을 사용하세요.")
+        return
+
+    quantity = 1
+    if args:
+        parsed_quantity = parse_int_arg(args[0:1], "quantity")
+        if parsed_quantity is None:
+            return
+        if parsed_quantity < 1:
+            print("수량은 1개 이상이어야 합니다.")
+            return
+        quantity = parsed_quantity
+
+    try:
+        chosen_item = store.add_random_dessert(state.current_order_id, quantity)
+        print(f"🎲 랜덤 추천 결과: [{chosen_item.name}] ({quantity}개) 품목이 주문에 추가되었습니다!")
+    except ValueError as exc:
+        print(str(exc))
