@@ -39,6 +39,8 @@ def run_cli() -> int:
             print_help()
         elif command in {"메뉴", "menu"}:
             handle_menu(store)
+        elif command in {"검색", "search"}:
+            handle_search(store, args)
         elif command in {"주문", "order"}:
             handle_order(store, state, args)
         elif command in {"주문목록", "orders"}:
@@ -54,6 +56,7 @@ def run_cli() -> int:
 def print_help() -> None:
     print("명령어:")
     print("\t메뉴")
+    print("\t검색 <키워드>")
     print("\t주문 생성 [메모]")
     print("\t주문 선택 <주문_id>")
     print("\t주문 추가 <메뉴_id> <수량> [옵션]")
@@ -74,6 +77,36 @@ def handle_menu(store: KioskStore) -> None:
             f"\t{item.id}. {item.name} ({item.category}) - {format_money(item.price)}"
             f"{description}"
         )
+
+def handle_search(store: KioskStore, args: list[str]) -> None:
+
+    if not args:
+        print("사용법: 검색 <키워드>")
+        return
+
+    keyword = " ".join(args).strip().lower()
+    if not keyword:
+        print("검색어를 입력하세요.")
+        return
+
+    menu_items = store.list_menu(only_available=True)
+    matched = [
+        item for item in menu_items
+        if keyword in item.name.lower() or (item.category and keyword in item.category.lower())
+    ]
+
+    if not matched:
+        print(f"'{keyword}'에 일치하는 메뉴가 없습니다.")
+        return
+
+    print(f"'{keyword}' 검색 결과 ({len(matched)}개):")
+    for item in matched:
+        description = f" - {item.description}" if item.description else ""
+        print(
+            f"\t{item.id}. {item.name} ({item.category}) - {format_money(item.price)}"
+            f"{description}"
+        )
+
 
 
 def handle_order(store: KioskStore, state: CLIState, args: list[str]) -> None:
