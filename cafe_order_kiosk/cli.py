@@ -43,6 +43,8 @@ def run_cli() -> int:
             handle_order(store, state, args)
         elif command in {"주문목록", "orders"}:
             handle_orders(store, args)
+        elif command in {"예상시간", "eta"}:
+            handle_eta(store)
         elif command in {"결제", "pay"}:
             handle_pay(store, state, args)
         else:
@@ -54,6 +56,7 @@ def run_cli() -> int:
 def print_help() -> None:
     print("명령어:")
     print("\t메뉴")
+    print("\t예상시간")
     print("\t주문 생성 [메모]")
     print("\t주문 선택 <주문_id>")
     print("\t주문 추가 <메뉴_id> <수량> [옵션]")
@@ -261,3 +264,26 @@ def format_status(status: OrderStatus) -> str:
         OrderStatus.CANCELED: "취소",
     }
     return status_map.get(status, status.value)
+
+def handle_eta(store: KioskStore) -> None:
+    # 진행 중(OPEN)인 주문만 불러오기
+    from cafe_order_kiosk.models import OrderStatus
+    open_orders = store.list_orders(status=OrderStatus.OPEN)
+    
+    if not open_orders:
+        print("현재 대기 중인 주문이 없습니다. 0분 대기, 바로 주문 가능합니다!")
+        return
+
+    total_minutes = 0
+    for order in open_orders:
+        for item in order.items:
+            # 메뉴 아이디로 카테고리 정보 가져오기
+            menu_item = store.get_menu_item(item.menu_item_id)
+            if menu_item:
+                if menu_item.category == "bakery":
+                    total_minutes += 5 * item.quantity  # 베이커리는 개당 5분
+                else:
+                    total_minutes += 3 * item.quantity  # 음료 등 나머지는 개당 3분
+
+    print(f"현재 대기 중인 주문은 총 {len(open_orders)}건입니다.")
+    print(f"조리 완료까지 예상 대기 시간은 약 {total_minutes}분입니다.")
