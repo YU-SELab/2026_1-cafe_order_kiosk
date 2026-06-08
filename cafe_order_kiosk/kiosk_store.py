@@ -18,6 +18,19 @@ DEFAULT_MENU: tuple[MenuItem, ...] = (
     MenuItem(id=10, name="Cheesecake", price=5200, category="dessert"),
 )
 
+ALLOWED_SWEETNESS_LEVELS = {"0", "30", "50", "70", "100"}
+
+
+def normalize_sweetness_option(option: str) -> str:
+    normalized = option.strip().replace("%", "")
+
+    if normalized.startswith("당도"):
+        normalized = normalized.replace("당도", "", 1).strip()
+
+    if normalized not in ALLOWED_SWEETNESS_LEVELS:
+        raise ValueError("Sweetness must be one of 0%, 30%, 50%, 70%, 100%")
+
+    return f"당도 {normalized}%"
 
 class KioskStore:
     def __init__(self, menu_items: Iterable[MenuItem] | None = None) -> None:
@@ -74,12 +87,19 @@ class KioskStore:
         if not menu_item.is_available:
             raise ValueError("Menu item is not available")
 
+        processed_options = []
+        for option in options or []:
+            if option.strip().startswith("당도"):
+                processed_options.append(normalize_sweetness_option(option))
+            else:
+                processed_options.append(option)
+
         order_item = OrderItem(
             menu_item_id=menu_item.id,
             name=menu_item.name,
             unit_price=menu_item.price,
             quantity=quantity,
-            options=options or [],
+            options=processed_options,
         )
         order.items.append(order_item)
         return order

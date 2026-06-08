@@ -63,3 +63,19 @@ def test_cancel_paid_order_is_error() -> None:
 
     with pytest.raises(ValueError, match="Paid order cannot be canceled"):
         store.cancel_order(order.id)
+
+def test_add_item_normalizes_valid_sweetness_option():
+    store = KioskStore.with_default_menu()
+    order = store.create_order()
+
+    store.add_item(order.id, 1, 2, ["당도 50"])
+
+    assert order.items[0].options == ["당도 50%"]
+
+
+def test_add_item_rejects_invalid_sweetness_option():
+    store = KioskStore.with_default_menu()
+    order = store.create_order()
+
+    with pytest.raises(ValueError, match="Sweetness must be one of"):
+        store.add_item(order.id, 1, 1, ["당도 40"])
