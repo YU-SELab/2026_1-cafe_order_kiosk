@@ -14,6 +14,7 @@ from cafe_order_kiosk.kiosk_store import KioskStore
 from cafe_order_kiosk.models import OrderStatus
 
 
+# CLI 루프를 거치지 않고도 명령별 출력과 상태 변화를 고정합니다.
 def test_parse_int_arg_reports_missing_and_invalid_values(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
@@ -27,6 +28,7 @@ def test_parse_int_arg_reports_missing_and_invalid_values(
     assert capsys.readouterr().out == ""
 
 
+# 사용자에게 보이는 한국어 상태명과 내부용 영어 상태값을 같은 규칙으로 처리합니다.
 def test_parse_status_accepts_korean_and_english_values(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
@@ -44,6 +46,7 @@ def test_parse_status_reports_unknown_status(
     assert "잘못된 상태입니다" in capsys.readouterr().out
 
 
+# 주문 요약 출력은 메모, 옵션, 합계가 함께 깨지기 쉬워 전체 흐름으로 검증합니다.
 def test_handle_order_create_add_and_show(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
@@ -65,6 +68,7 @@ def test_handle_order_create_add_and_show(
     assert "합계: 7,000" in output
 
 
+# 선택된 주문이 없을 때 항목 추가가 조용히 무시되지 않도록 막습니다.
 def test_handle_order_add_requires_selected_order(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
@@ -98,6 +102,7 @@ def test_handle_order_remove_item(capsys: pytest.CaptureFixture[str]) -> None:
     assert order.items == []
 
 
+# 주문 목록은 전체 조회와 상태 필터 조회가 같은 출력 형식을 유지해야 합니다.
 def test_handle_orders_lists_and_filters_orders(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
@@ -128,6 +133,7 @@ def test_handle_orders_reports_empty_result(
     assert "주문이 없습니다." in capsys.readouterr().out
 
 
+# 금액을 생략한 결제는 선택된 주문 총액으로 정확히 처리되어야 합니다.
 def test_handle_pay_uses_order_total_when_amount_is_omitted(
     capsys: pytest.CaptureFixture[str],
 ) -> None:

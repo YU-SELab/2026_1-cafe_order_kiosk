@@ -65,6 +65,7 @@ def test_cancel_paid_order_is_error() -> None:
         store.cancel_order(order.id)
 
 
+# 상태별 주문 조회는 목록 화면의 기준이 되므로 필터와 정렬을 함께 고정합니다.
 def test_list_orders_filters_by_status() -> None:
     store = KioskStore.with_default_menu()
     open_order = store.create_order()
@@ -91,6 +92,7 @@ def test_list_orders_filters_by_status() -> None:
     ]
 
 
+# 0 이하 수량은 총액 계산을 왜곡하므로 주문 항목 생성 전에 차단합니다.
 @pytest.mark.parametrize(
     ("quantity", "message"),
     [
@@ -108,6 +110,7 @@ def test_add_item_rejects_non_positive_quantity(
         store.add_item(order.id, menu_item_id=1, quantity=quantity)
 
 
+# 메뉴 선택은 주문 생성 전 검증되어야 하므로 없는 메뉴와 비활성 메뉴를 함께 확인합니다.
 def test_add_item_rejects_missing_and_unavailable_menu_items() -> None:
     store = KioskStore.with_default_menu()
     order = store.create_order()
@@ -132,6 +135,7 @@ def test_add_item_rejects_missing_and_unavailable_menu_items() -> None:
         unavailable_store.add_item(unavailable_order.id, menu_item_id=11, quantity=1)
 
 
+# 취소된 주문은 더 이상 수정 가능한 장바구니가 아니므로 변경성 동작을 막습니다.
 def test_open_order_mutations_are_rejected_after_cancel() -> None:
     store = KioskStore.with_default_menu()
     order = store.create_order()
@@ -147,6 +151,7 @@ def test_open_order_mutations_are_rejected_after_cancel() -> None:
         store.pay_order(order.id, method="card", amount=3500)
 
 
+# 빈 주문 결제는 금액이 0이어도 유효한 판매가 아니므로 거부합니다.
 def test_pay_order_rejects_empty_order() -> None:
     store = KioskStore.with_default_menu()
     order = store.create_order()
