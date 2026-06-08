@@ -3,7 +3,7 @@ from __future__ import annotations
 import shlex
 from dataclasses import dataclass
 
-from cafe_order_kiosk.models import OrderStatus
+from cafe_order_kiosk.models import OrderStatus, Receipt
 from cafe_order_kiosk.kiosk_store import KioskStore
 from cafe_order_kiosk.utils import format_money
 
@@ -209,6 +209,12 @@ def handle_pay(store: KioskStore, state: CLIState, args: list[str]) -> None:
         return
 
     print(f"주문 #{order.id} 결제 완료 ({method}).")
+
+    order = store.get_order(state.current_order_id)
+    if order and order.payment:
+        receipt = Receipt(order_id=order.id, items=order.items, payment=order.payment, order_created_at=order.created_at)
+        receipt.print_receipt()
+    state.current_order_id = None
 
 
 def print_order(order) -> None:
