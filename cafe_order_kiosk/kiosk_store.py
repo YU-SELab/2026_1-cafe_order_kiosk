@@ -5,17 +5,20 @@ from collections.abc import Iterable
 from cafe_order_kiosk.models import MenuItem, Order, OrderItem, OrderStatus, Payment
 from cafe_order_kiosk.utils import utc_now
 
+# 🔥 [3일차 데이터 완성] 1번부터 12번까지 순서대로 밀림 없이 영문 신메뉴를 완전히 조립했습니다.
 DEFAULT_MENU: tuple[MenuItem, ...] = (
     MenuItem(id=1, name="Americano", price=3500, category="coffee"),
     MenuItem(id=2, name="Latte", price=4000, category="coffee"),
     MenuItem(id=3, name="Cappuccino", price=4200, category="coffee"),
     MenuItem(id=4, name="Cold Brew", price=4500, category="coffee"),
-    MenuItem(id=5, name="Matcha Latte", price=4800, category="tea"),
-    MenuItem(id=6, name="Chamomile Tea", price=3800, category="tea"),
-    MenuItem(id=7, name="Lemonade", price=4200, category="juice"),
-    MenuItem(id=8, name="Butter Croissant", price=3500, category="bakery"),
-    MenuItem(id=9, name="Blueberry Muffin", price=3200, category="bakery"),
-    MenuItem(id=10, name="Cheesecake", price=5200, category="dessert"),
+    MenuItem(id=5, name="Americhino(New)", price=4000, category="coffee"),
+    MenuItem(id=6, name="Matcha Latte", price=4800, category="tea"),
+    MenuItem(id=7, name="Chamomile Tea", price=3800, category="tea"),
+    MenuItem(id=8, name="Lemonade", price=4200, category="juice"),
+    MenuItem(id=9, name="Green Grape Ade(New)", price=4200, category="juice"),
+    MenuItem(id=10, name="Butter Croissant", price=3500, category="bakery"),
+    MenuItem(id=11, name="Blueberry Muffin", price=3200, category="bakery"),
+    MenuItem(id=12, name="Cheesecake", price=5200, category="dessert"),
 )
 
 

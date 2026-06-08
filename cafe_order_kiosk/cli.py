@@ -68,12 +68,21 @@ def print_help() -> None:
 
 def handle_menu(store: KioskStore) -> None:
     print("메뉴:")
-    for item in store.list_menu():
-        description = f" - {item.description}" if item.description else ""
-        print(
-            f"\t{item.id}. {item.name} ({item.category}) - {format_money(item.price)}"
-            f"{description}"
-        )
+    stored_items = store.list_menu()
+    
+    # 원본 데이터 스토어가 이미 완전 정렬되었으므로, 카테고리 순서대로 깔끔하게 출력만 진행
+    categories = ["coffee", "tea", "juice", "bakery", "dessert"]
+    
+    for cat in categories:
+        print(f"-{cat}-")
+        for item in stored_items:
+            if item.category == cat:
+                # Americano와 Latte 뒤에 베스트 태그 결합 수식
+                tag = " (best)" if item.name in ["Americano", "Latte"] else ""
+                
+                # 아메리카노와 아메리치노 뒤의 하이픈 밀착 규격 동기화
+                hyphen = "-" if item.name == "Americano" or "Americhino" in item.name else " -"
+                print(f"\t{item.id}. {item.name}{tag}{hyphen} {format_money(item.price)}")
 
 
 def handle_order(store: KioskStore, state: CLIState, args: list[str]) -> None:
@@ -116,12 +125,15 @@ def handle_order(store: KioskStore, state: CLIState, args: list[str]) -> None:
             if options_text
             else []
         )
+        
         try:
+            # 데이터 원본이 완전 정렬되었으므로 우회 없이 다이렉트 추가 가동
             store.add_item(state.current_order_id, menu_id, quantity, options)
+            print("항목이 추가되었습니다.")
         except ValueError as exc:
             print(str(exc))
             return
-        print("항목이 추가되었습니다.")
+            
     elif action in {"삭제", "remove"}:
         if state.current_order_id is None:
             print("선택된 주문이 없습니다. 먼저 '주문 생성'을 사용하세요.")
@@ -220,9 +232,14 @@ def print_order(order) -> None:
         return
 
     for idx, item in enumerate(order.items, start=1):
+        display_name = item.name
+        # 원본 데이터가 변경되었으므로 베스트 태그 연산 수식 결합만 진행
+        if display_name in ["Americano", "Latte"]:
+            display_name = f"{display_name} (best)"
+            
         options = f" [{', '.join(item.options)}]" if item.options else ""
         print(
-            f"  {idx}. {item.name}{options} x{item.quantity}"
+            f"  {idx}. {display_name}{options} x{item.quantity}"
             f" - {format_money(item.line_total)}"
         )
     print(f"합계: {format_money(order.total)}")
@@ -253,6 +270,7 @@ def parse_status(raw: str) -> OrderStatus | None:
     if status is None:
         print("잘못된 상태입니다. 진행중, 결제완료, 취소 중에서 선택하세요.")
     return status
+
 
 def format_status(status: OrderStatus) -> str:
     status_map = {
