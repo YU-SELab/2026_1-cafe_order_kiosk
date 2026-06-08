@@ -70,8 +70,18 @@ def handle_menu(store: KioskStore) -> None:
     print("메뉴:")
     for item in store.list_menu():
         description = f" - {item.description}" if item.description else ""
+        
+        # 이벤트 상품이면 이름 앞에 뱃지를 붙이고, 아니면 원래 이름 그대로 씁니다.
+        if item.is_event == True:
+            discounted_price = int(item.price * 0.9) # 0.9를 곱하고 정수(int)로 만듦
+            display_name = f"[★이벤트 10% 할인★] {item.name} (원가: {format_money(item.price)}원)"
+            display_price = discounted_price
+        else:
+            display_name = item.name
+            display_price = item.price
+
         print(
-            f"\t{item.id}. {item.name} ({item.category}) - {format_money(item.price)}"
+            f"\t{item.id}. {display_name} ({item.category}) - {format_money(display_price)}"
             f"{description}"
         )
 

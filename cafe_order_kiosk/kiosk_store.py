@@ -15,7 +15,7 @@ DEFAULT_MENU: tuple[MenuItem, ...] = (
     MenuItem(id=7, name="Lemonade", price=4200, category="juice"),
     MenuItem(id=8, name="Butter Croissant", price=3500, category="bakery"),
     MenuItem(id=9, name="Blueberry Muffin", price=3200, category="bakery"),
-    MenuItem(id=10, name="Cheesecake", price=5200, category="dessert"),
+    MenuItem(id=10, name="Cheesecake", price=5200, category="dessert", is_event = True),
 )
 
 
@@ -33,7 +33,23 @@ class KioskStore:
         items: Iterable[MenuItem] = self._menu.values()
         if only_available:
             items = [item for item in items if item.is_available]
-        return sorted(items, key=lambda item: item.id)
+        event_items = [] #이벤트 아이템 상자
+        normal_items = [] #일반 아이템 상자
+        
+        #메뉴를 하나씩 꺼내서 확인
+        for item in items:
+            if item.is_event == True:
+                event_items.append(item)
+            else:
+                normal_items.append(item)
+
+        # 번호표(id) 순서대로 예쁘게 정렬
+        event_items.sort(key=lambda x: x.id)
+        normal_items.sort(key=lambda x: x.id)
+
+        # 이벤트 상자를 먼저, 일반 상자를 뒤에 붙여서 완성
+        final_list = event_items + normal_items
+        return final_list
 
     def get_menu_item(self, menu_item_id: int) -> MenuItem | None:
         return self._menu.get(menu_item_id)
@@ -73,11 +89,17 @@ class KioskStore:
             raise ValueError("Menu item not found")
         if not menu_item.is_available:
             raise ValueError("Menu item is not available")
+        # 이벤트 상품 확인 및 할인 적용
+        if getattr(menu_item, 'is_event', False) == True:
+            final_price = int(menu_item.price * 0.9)
+        else:
+            final_price = menu_item.price
 
+        # 장바구니에 담기
         order_item = OrderItem(
             menu_item_id=menu_item.id,
             name=menu_item.name,
-            unit_price=menu_item.price,
+            unit_price=final_price, 
             quantity=quantity,
             options=options or [],
         )

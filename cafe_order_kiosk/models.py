@@ -21,6 +21,7 @@ class MenuItem:
     category: str | None = None
     description: str | None = None
     is_available: bool = True
+    is_event: bool = False
 
 
 @dataclass
