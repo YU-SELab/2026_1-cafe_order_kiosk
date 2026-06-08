@@ -11,6 +11,7 @@ from cafe_order_kiosk.utils import format_money
 @dataclass
 class CLIState:
     current_order_id: int | None = None
+    coupon_applied: bool = False
 
 
 def run_cli() -> int:
@@ -45,6 +46,8 @@ def run_cli() -> int:
             handle_orders(store, args)
         elif command in {"결제", "pay"}:
             handle_pay(store, state, args)
+        elif command == "쿠폰":
+            handle_coupon(state, args)
         else:
             print("알 수 없는 명령입니다. '도움말'을 입력하세요.")
     print("종료합니다.")
@@ -62,6 +65,7 @@ def print_help() -> None:
     print("\t주문 취소")
     print("\t주문목록 목록 [진행중|결제완료|취소]")
     print("\t결제 <방법> [금액]")
+    print("\t쿠폰 적용")
     print("\t도움말")
     print("\t종료")
 
@@ -202,6 +206,11 @@ def handle_pay(store: KioskStore, state: CLIState, args: list[str]) -> None:
     if amount is None:
         amount = order.total
 
+    if state.coupon_applied:
+        discount = int(order.total * 0.1)
+        amount -= discount
+        print(f"쿠폰 할인: -{discount}원")
+
     try:
         store.pay_order(order.id, method, amount)
     except ValueError as exc:
@@ -210,7 +219,16 @@ def handle_pay(store: KioskStore, state: CLIState, args: list[str]) -> None:
 
     print(f"주문 #{order.id} 결제 완료 ({method}).")
 
-    print_receipt(order, method)
+    state.coupon_applied = False
+
+def handle_coupon(state: CLIState, args: list[str]) -> None:
+    if not args or args[0] != "적용":
+        print("사용법: 쿠폰 적용")
+        return
+
+    state.coupon_applied = True
+    print("10% 할인 쿠폰이 적용되었습니다.")
+
 
 def print_order(order) -> None:
     print(f"주문 #{order.id} ({format_status(order.status)})")
@@ -227,29 +245,6 @@ def print_order(order) -> None:
             f" - {format_money(item.line_total)}"
         )
     print(f"합계: {format_money(order.total)}")
-
-    def print_receipt(order, method: str) -> None:
-    print("\n" + "=" * 20)
-    print("        영수증")
-    print("=" * 20)
-
-    if not order.items:
-        print("주문 내역 없음")
-    else:
-        for item in order.items:
-            options = ""
-            if item.options:
-                options = f" ({', '.join(item.options)})"
-
-            print(
-                f"{item.name}{options} x{item.quantity} "
-                f"- {item.line_total}원"
-            )
-
-    print("-" * 20)
-    print(f"결제수단: {method}")
-    print(f"총 금액: {order.total}원")
-    print("=" * 20 + "\n")
 
 
 def parse_int_arg(args: list[str], name: str) -> int | None:
