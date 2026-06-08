@@ -18,6 +18,13 @@ DEFAULT_MENU: tuple[MenuItem, ...] = (
     MenuItem(id=10, name="Cheesecake", price=5200, category="dessert"),
 )
 
+COUPONS: dict[str, tuple[str, int]] = {
+    "CAFE10": ("percent", 10),
+    "MORNING5": ("percent", 5),
+    "BEAN1000": ("fixed", 1000),
+    "SWEET2000": ("fixed", 2000),
+}
+
 
 class KioskStore:
     def __init__(self, menu_items: Iterable[MenuItem] | None = None) -> None:
@@ -82,6 +89,7 @@ class KioskStore:
             options=options or [],
         )
         order.items.append(order_item)
+        self._refresh_discount(order)
         return order
 
     def remove_item(self, order_id: int, line_index: int) -> Order:
@@ -92,6 +100,39 @@ class KioskStore:
             raise ValueError("Line item not found")
 
         order.items.pop(line_index - 1)
+        self._refresh_discount(order)
+        return order
+
+    def apply_coupon(self, order_id: int, coupon_code: str) -> Order:
+        """진행 중인 주문에 할인 쿠폰을 적용한다."""
+
+        order = self._require_order(order_id)
+        if order.status is not OrderStatus.OPEN:
+            raise ValueError("Order is not open")
+        if not order.items:
+            raise ValueError("Order has no items")
+
+        normalized_code = coupon_code.upper()
+        if normalized_code not in COUPONS:
+            raise ValueError("Coupon code not found")
+
+        # 쿠폰 코드는 대문자로 저장해 같은 쿠폰을 일관된 형식으로 관리한다.
+        order.coupon_code = normalized_code
+        order.discount_amount = self._calculate_discount(normalized_code, order.total)
+        return order
+
+    def remove_coupon(self, order_id: int) -> Order:
+        """진행 중인 주문에 적용된 할인 쿠폰을 취소한다."""
+
+        order = self._require_order(order_id)
+        if order.status is not OrderStatus.OPEN:
+            raise ValueError("Order is not open")
+        if order.coupon_code is None:
+            raise ValueError("Coupon is not applied")
+
+        # 적용된 쿠폰 정보와 할인 금액을 초기화한다.
+        order.coupon_code = None
+        order.discount_amount = 0
         return order
 
     def cancel_order(self, order_id: int) -> Order:
@@ -111,7 +152,7 @@ class KioskStore:
             raise ValueError("Order is not open")
         if not order.items:
             raise ValueError("Order has no items")
-        if amount != order.total:
+        if amount != order.payable_total:
             raise ValueError("Payment amount does not match total")
 
         order.status = OrderStatus.PAID
@@ -124,3 +165,26 @@ class KioskStore:
         if order is None:
             raise ValueError("Order not found")
         return order
+
+    def _calculate_discount(self, coupon_code: str, total: int) -> int:
+        """쿠폰 코드와 주문 합계를 기준으로 할인 금액을 계산한다."""
+
+        discount_type, value = COUPONS[coupon_code]
+
+        if discount_type == "percent":
+            discount_amount = total * value // 100
+        elif discount_type == "fixed":
+            discount_amount = value
+        else:
+            raise ValueError("Unsupported coupon type")
+
+        # 할인 금액은 주문 합계를 초과할 수 없다.
+        return min(discount_amount, total)
+
+    def _refresh_discount(self, order: Order) -> None:
+        """주문 항목 변경 후 적용된 쿠폰의 할인 금액을 다시 계산한다."""
+
+        if order.coupon_code is None:
+            return
+
+        order.discount_amount = self._calculate_discount(order.coupon_code, order.total)

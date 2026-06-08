@@ -53,7 +53,16 @@ class Order:
     canceled_at: datetime | None = None
     note: str | None = None
     payment: Payment | None = None
+    coupon_code: str | None = None
+    discount_amount: int = 0
 
     @property
     def total(self) -> int:
         return sum(item.line_total for item in self.items)
+
+    @property
+    def payable_total(self) -> int:
+        """할인 금액을 반영한 최종 결제 금액을 반환한다."""
+
+        # 할인 금액이 주문 합계를 초과해도 결제 금액은 0원 미만이 될 수 없다.
+        return max(self.total - self.discount_amount, 0)
