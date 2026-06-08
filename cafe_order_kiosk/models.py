@@ -33,7 +33,10 @@ class OrderItem:
 
     @property
     def line_total(self) -> int:
-        return self.unit_price * self.quantity
+       # 옵션 리스트에 "디카페인"이 들어있으면 1잔당 500원씩 추가금액을 붙입니다
+       has_decaf = any("디카페인" in option for option in self.options)
+       extra_charge = 500 if has_decaf else 0
+       return (self.unit_price + extra_charge) * self.quantity
 
 
 @dataclass(frozen=True)
