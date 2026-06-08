@@ -38,7 +38,7 @@ class OrderItem:
         for option in self.options:
             if "shot" in option:
                 final_unit_price += 500
-            elif "sizeup" in option or "Large" in option:
+            if "sizeup" in option or "Large" in option:
                 final_unit_price += 1000
                 
         return final_unit_price * self.quantity
