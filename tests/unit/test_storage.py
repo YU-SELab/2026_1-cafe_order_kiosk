@@ -63,3 +63,18 @@ def test_cancel_paid_order_is_error() -> None:
 
     with pytest.raises(ValueError, match="Paid order cannot be canceled"):
         store.cancel_order(order.id)
+
+def test_pay_order_reports_shortage_when_payment_amount_is_less_than_total():
+    store = KioskStore.with_default_menu()
+    order = store.create_order()
+
+    store.add_item(order.id, 1, 2)
+
+    with pytest.raises(ValueError) as exc_info:
+        store.pay_order(order.id, "현금", 5000)
+
+    message = str(exc_info.value)
+    assert "Payment amount does not match total" in message
+    assert "Required: 7000" in message
+    assert "Paid: 5000" in message
+    assert "Shortage: 2000" in message
