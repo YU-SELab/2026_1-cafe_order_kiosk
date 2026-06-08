@@ -4,7 +4,7 @@ import shlex
 from dataclasses import dataclass
 
 from cafe_order_kiosk.models import OrderStatus
-from cafe_order_kiosk.kiosk_store import KioskStore
+from cafe_order_kiosk.kiosk_store import KioskStore, is_valid_time
 from cafe_order_kiosk.utils import format_money
 
 
@@ -60,6 +60,7 @@ def print_help() -> None:
     print("\t주문 삭제 <라인번호>")
     print("\t주문 조회")
     print("\t주문 취소")
+    print("\t주문 픽업시간 <HH:MM>")
     print("\t주문목록 목록 [진행중|결제완료|취소]")
     print("\t결제 <방법> [금액]")
     print("\t도움말")
@@ -154,6 +155,19 @@ def handle_order(store: KioskStore, state: CLIState, args: list[str]) -> None:
             print(str(exc))
             return
         print(f"주문 #{order.id}가 취소되었습니다.")
+    elif action in {"픽업시간", "pickup"}:
+        if state.current_order_id is None:
+            print("선택된 주문이 없습니다. 먼저 '주문 생성'을 사용하세요.")
+            return
+        if not tail:
+            print("사용법: 주문 픽업시간 <HH:MM>")
+            return
+        try:
+            order = store.set_pickup_time(state.current_order_id, tail[0])
+        except ValueError as exc:
+            print(str(exc))
+            return
+        print(f"픽업 시간이 {order.pickup_time}으로 설정되었습니다.")
     else:
         print("알 수 없는 주문 명령어입니다.")
 
@@ -175,8 +189,9 @@ def handle_orders(store: KioskStore, args: list[str]) -> None:
         return
 
     for order in orders:
+        pickup = f" [픽업: {order.pickup_time}]" if order.pickup_time else ""
         print(
-            f"  #{order.id} {format_status(order.status)} - {format_money(order.total)}"
+            f"  #{order.id} {format_status(order.status)} - {format_money(order.total)}{pickup}"
         )
 
 
@@ -215,6 +230,8 @@ def print_order(order) -> None:
     print(f"주문 #{order.id} ({format_status(order.status)})")
     if order.note:
         print(f"메모: {order.note}")
+    if order.pickup_time:
+        print(f"픽업시간: {order.pickup_time}")
     if not order.items:
         print("  (비어 있음)")
         return

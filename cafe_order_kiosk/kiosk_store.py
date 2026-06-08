@@ -1,9 +1,17 @@
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable
 
 from cafe_order_kiosk.models import MenuItem, Order, OrderItem, OrderStatus, Payment
 from cafe_order_kiosk.utils import utc_now
+
+
+def is_valid_time(time_str: str) -> bool:
+    if not re.fullmatch(r"\d{2}:\d{2}", time_str):
+        return False
+    hour, minute = int(time_str[:2]), int(time_str[3:])
+    return 0 <= hour <= 23 and 0 <= minute <= 59
 
 DEFAULT_MENU: tuple[MenuItem, ...] = (
     MenuItem(id=1, name="Americano", price=3500, category="coffee"),
@@ -117,6 +125,15 @@ class KioskStore:
         order.status = OrderStatus.PAID
         order.paid_at = utc_now()
         order.payment = Payment(method=method, amount=amount, paid_at=order.paid_at)
+        return order
+
+    def set_pickup_time(self, order_id: int, time_str: str) -> Order:
+        order = self._require_order(order_id)
+        if order.status is not OrderStatus.OPEN:
+            raise ValueError("Order is not open")
+        if not is_valid_time(time_str):
+            raise ValueError("Invalid time format. Use HH:MM")
+        order.pickup_time = time_str
         return order
 
     def _require_order(self, order_id: int) -> Order:
