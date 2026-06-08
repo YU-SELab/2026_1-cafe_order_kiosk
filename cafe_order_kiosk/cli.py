@@ -45,6 +45,8 @@ def run_cli() -> int:
             handle_orders(store, args)
         elif command in {"결제", "pay"}:
             handle_pay(store, state, args)
+        elif command in {"영수증", "receipt"}:
+            handle_receipt(store, state)
         else:
             print("알 수 없는 명령입니다. '도움말'을 입력하세요.")
     print("종료합니다.")
@@ -261,3 +263,13 @@ def format_status(status: OrderStatus) -> str:
         OrderStatus.CANCELED: "취소",
     }
     return status_map.get(status, status.value)
+
+def handle_receipt(store: KioskStore, state: CLIState) -> None:
+    if state.current_order_id is None:
+        print("선택된 주문이 없습니다.")
+        return
+
+    try:
+        print(store.print_receipt(state.current_order_id))
+    except ValueError as exc:
+        print(str(exc))
