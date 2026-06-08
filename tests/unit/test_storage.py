@@ -17,6 +17,17 @@ def test_create_order_and_add_items_total() -> None:
     assert order.status is OrderStatus.OPEN
 
 
+def test_find_orders_by_note_matches_partial_text() -> None:
+    store = KioskStore.with_default_menu()
+    first = store.create_order(note="takeout latte")
+    store.create_order(note="dine in")
+    second = store.create_order(note="TAKEOUT americano")
+
+    matches = store.find_orders_by_note("takeout")
+
+    assert matches == [first, second]
+
+
 def test_remove_item_updates_total() -> None:
     store = KioskStore.with_default_menu()
     order = store.create_order()
