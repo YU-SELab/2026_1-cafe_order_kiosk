@@ -43,6 +43,8 @@ def run_cli() -> int:
             handle_order(store, state, args)
         elif command in {"주문목록", "orders"}:
             handle_orders(store, args)
+        elif command in {"평가통계", "ratings"}:
+            handle_rating_stats(store)
         elif command in {"결제", "pay"}:
             handle_pay(store, state, args)
         else:
@@ -61,6 +63,7 @@ def print_help() -> None:
     print("\t주문 조회")
     print("\t주문 취소")
     print("\t주문목록 목록 [진행중|결제완료|취소]")
+    print("\t평가통계")
     print("\t결제 <방법> [금액]")
     print("\t도움말")
     print("\t종료")
@@ -209,6 +212,45 @@ def handle_pay(store: KioskStore, state: CLIState, args: list[str]) -> None:
         return
 
     print(f"주문 #{order.id} 결제 완료 ({method}).")
+    prompt_rating(store, order.id)
+
+
+def prompt_rating(store: KioskStore, order_id: int) -> None:
+    try:
+        raw = input("만족도를 입력해주세요 (1~5, 건너뛰려면 Enter): ").strip()
+    except (EOFError, KeyboardInterrupt):
+        return
+    if not raw:
+        return
+    try:
+        rating = int(raw)
+    except ValueError:
+        print("잘못된 입력입니다. 만족도 평가를 건너뜁니다.")
+        return
+    try:
+        feedback_raw = input("한줄 의견을 남겨주세요 (선택, Enter로 건너뛰기): ").strip()
+    except (EOFError, KeyboardInterrupt):
+        feedback_raw = ""
+    feedback = feedback_raw or None
+    try:
+        store.rate_order(order_id, rating, feedback)
+        print(f"{'★' * rating}{'☆' * (5 - rating)} 평가해주셔서 감사합니다!")
+    except ValueError as exc:
+        print(str(exc))
+
+
+def handle_rating_stats(store: KioskStore) -> None:
+    stats = store.rating_stats()
+    if stats["count"] == 0:
+        print("아직 평가 데이터가 없습니다.")
+        return
+    avg = stats["average"]
+    filled = round(avg)
+    print(f"평균 만족도: {'★' * filled}{'☆' * (5 - filled)} ({avg}/5.0, 총 {stats['count']}건)")
+    if stats["feedbacks"]:
+        print("최근 의견:")
+        for order_id, rating, feedback in stats["feedbacks"][-5:]:
+            print(f"  #{order_id} {'★' * rating} - {feedback}")
 
 
 def print_order(order) -> None:

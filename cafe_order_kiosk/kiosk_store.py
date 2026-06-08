@@ -119,6 +119,24 @@ class KioskStore:
         order.payment = Payment(method=method, amount=amount, paid_at=order.paid_at)
         return order
 
+    def rate_order(self, order_id: int, rating: int, feedback: str | None = None) -> Order:
+        order = self._require_order(order_id)
+        if order.status is not OrderStatus.PAID:
+            raise ValueError("결제 완료된 주문에만 평가할 수 있습니다.")
+        if not 1 <= rating <= 5:
+            raise ValueError("평점은 1에서 5 사이여야 합니다.")
+        order.rating = rating
+        order.feedback = feedback
+        return order
+
+    def rating_stats(self) -> dict:
+        rated = [o for o in self._orders.values() if o.rating is not None]
+        if not rated:
+            return {"count": 0, "average": None, "feedbacks": []}
+        average = sum(o.rating for o in rated) / len(rated)
+        feedbacks = [(o.id, o.rating, o.feedback) for o in rated if o.feedback]
+        return {"count": len(rated), "average": round(average, 2), "feedbacks": feedbacks}
+
     def _require_order(self, order_id: int) -> Order:
         order = self._orders.get(order_id)
         if order is None:
