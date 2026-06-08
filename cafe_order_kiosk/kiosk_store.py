@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import datetime  # 【新增】引入时间模块用于生成小票文件名和内容
 from collections.abc import Iterable
 
 from cafe_order_kiosk.models import MenuItem, Order, OrderItem, OrderStatus, Payment
@@ -56,11 +57,11 @@ class KioskStore:
         return self._orders.get(order_id)
 
     def add_item(
-        self,
-        order_id: int,
-        menu_item_id: int,
-        quantity: int,
-        options: list[str] | None = None,
+            self,
+            order_id: int,
+            menu_item_id: int,
+            quantity: int,
+            options: list[str] | None = None,
     ) -> Order:
         order = self._require_order(order_id)
         if order.status is not OrderStatus.OPEN:
@@ -117,7 +118,46 @@ class KioskStore:
         order.status = OrderStatus.PAID
         order.paid_at = utc_now()
         order.payment = Payment(method=method, amount=amount, paid_at=order.paid_at)
+
+        # =================================================================
+        # 【新增功能】支付成功后，自动将收据导出为 TXT 文件
+        # =================================================================
+        self._export_receipt_to_txt(order)
+
         return order
+
+    def _export_receipt_to_txt(self, order: Order) -> None:
+        """辅助方法：将已支付的订单详细信息写入本地文本文件"""
+        timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+        filename = f"receipt_order_{order.id}_{timestamp}.txt"
+
+        try:
+            with open(filename, "w", encoding="utf-8") as file:
+                file.write("========== CAFE ORDER RECEIPT ==========\n")
+                file.write(f"Order ID: {order.id}\n")
+                file.write(f"Date/Time: {datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n")
+                if order.payment:
+                    file.write(f"Payment Method: {order.payment.method}\n")
+                file.write("----------------------------------------\n")
+                file.write(f"{'Item Name':<20}{'Qty':<6}{'Price':<8}\n")
+                file.write("----------------------------------------\n")
+
+                for item in order.items:
+                    # 根据 OrderItem 模型读取商品名称、数量、单价
+                    item_total = item.unit_price * item.quantity
+                    file.write(f"{item.name:<20}{item.quantity:<6}{item_total:<8}\n")
+                    if item.options:
+                        file.write(f"  └ Options: {', '.join(item.options)}\n")
+
+                file.write("----------------------------------------\n")
+                file.write(f"Total Amount: {order.total} KRW\n")
+                if order.note:
+                    file.write(f"Note: {order.note}\n")
+                file.write("========================================\n")
+                file.write("Thank you for your order!\n")
+        except Exception:
+            # 即使文件写入失败，也不抛出异常，防止影响主程序的结账流程
+            pass
 
     def _require_order(self, order_id: int) -> Order:
         order = self._orders.get(order_id)
