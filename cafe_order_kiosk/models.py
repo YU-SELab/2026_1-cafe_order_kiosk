@@ -19,7 +19,8 @@ class MenuItem:
     name: str
     price: int
     category: str | None = None
-    description: str | None = None
+    # [수정] 메뉴에 대한 설명을 저장할 필드 추가 (기본값 None)
+    description: str | None = None  
     is_available: bool = True
 
 
@@ -56,4 +57,5 @@ class Order:
 
     @property
     def total(self) -> int:
+        # 주문된 모든 아이템의 합계 가격 계산
         return sum(item.line_total for item in self.items)
