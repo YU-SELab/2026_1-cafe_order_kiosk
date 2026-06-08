@@ -4,7 +4,7 @@ from collections.abc import Iterable
 
 from cafe_order_kiosk.models import MenuItem, Order, OrderItem, OrderStatus, Payment
 from cafe_order_kiosk.utils import utc_now
-
+import random
 DEFAULT_MENU: tuple[MenuItem, ...] = (
     MenuItem(id=1, name="Americano", price=3500, category="coffee"),
     MenuItem(id=2, name="Latte", price=4000, category="coffee"),
@@ -124,3 +124,24 @@ class KioskStore:
         if order is None:
             raise ValueError("Order not found")
         return order
+
+    def add_random_dessert(self, order_id: int, quantity: int) -> MenuItem:
+        """디저트 카테고리 메뉴 중 하나를 무작위로 선택해 주문에 추가합니다."""
+        dessert_items = [
+            item for item in self._menu.values() 
+            if item.category == "dessert"
+        ]
+
+        if not dessert_items:
+            raise ValueError("주문 가능한 디저트 메뉴가 없습니다.")
+
+        chosen_dessert = random.choice(dessert_items)
+
+        self.add_item(
+            order_id=order_id, 
+            menu_item_id=chosen_dessert.id, 
+            quantity=quantity, 
+            options=["랜덤추천"]
+        )
+
+        return chosen_dessert
