@@ -1,0 +1,25 @@
+{
+  "next_order_id": 2,
+  "orders": [
+    {
+      "id": 1,
+      "status": "open",
+      "items": [
+        {
+          "menu_item_id": 1,
+          "name": "Americano",
+          "unit_price": 3500,
+          "quantity": 3,
+          "options": [
+            "4"
+          ]
+        }
+      ],
+      "created_at": "2026-06-08T06:31:51.162656+00:00",
+      "paid_at": null,
+      "canceled_at": null,
+      "note": "123",
+      "payment": null
+    }
+  ]
+}
