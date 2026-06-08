@@ -8,4 +8,11 @@ def utc_now() -> datetime:
 
 
 def format_money(amount: int) -> str:
-    return f"{amount:,}"
+    return f"{amount:,}원"
+
+
+def format_datetime(dt: datetime | None) -> str:
+    if dt is None:
+        return "-"
+    local_dt = dt.astimezone()
+    return local_dt.strftime("%Y-%m-%d %H:%M:%S")
