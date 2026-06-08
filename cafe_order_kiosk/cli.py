@@ -45,6 +45,8 @@ def run_cli() -> int:
             handle_orders(store, args)
         elif command in {"결제", "pay"}:
             handle_pay(store, state, args)
+        elif command in {"영수증", "receipt"}:
+            handle_receipt(store, args)
         else:
             print("알 수 없는 명령입니다. '도움말'을 입력하세요.")
     print("종료합니다.")
@@ -62,6 +64,7 @@ def print_help() -> None:
     print("\t주문 취소")
     print("\t주문목록 목록 [진행중|결제완료|취소]")
     print("\t결제 <방법> [금액]")
+    print("\t영수증 출력 <주문_id>")
     print("\t도움말")
     print("\t종료")
 
@@ -210,6 +213,22 @@ def handle_pay(store: KioskStore, state: CLIState, args: list[str]) -> None:
 
     print(f"주문 #{order.id} 결제 완료 ({method}).")
 
+def handle_receipt(store: KioskStore, args: list[str]) -> None:
+    order_id = parse_int_arg(args, "order_id")
+    if order_id is None:
+        print("사용법: 영수증 <주문_id>")
+        return
+
+    order = store.get_order(order_id)
+    if order is None:
+        print("주문을 찾을 수 없습니다.")
+        return
+
+    if order.status is not OrderStatus.PAID:
+        print("결제완료된 주문만 영수증을 출력할 수 있습니다.")
+        return
+
+    print_receipt(order)
 
 def print_order(order) -> None:
     print(f"주문 #{order.id} ({format_status(order.status)})")
@@ -227,6 +246,27 @@ def print_order(order) -> None:
         )
     print(f"합계: {format_money(order.total)}")
 
+def print_receipt(order) -> None:
+    print("========== 영수증 ==========")
+    print(f"주문번호: #{order.id}({format_status(order.status)})")
+
+    if order.payment:
+        print(f"결제수단: {order.payment.method}")
+        print(f"결제금액: {format_money(order.payment.amount)}원")
+
+    if order.note:
+        print(f"메모: {order.note}")
+
+    print()
+    for idx, item in enumerate(order.items, start=1):
+        options = f" [{', '.join(item.options)}]" if item.options else ""
+        print(f"{idx}. {item.name}{options} x{item.quantity}")
+        print(f"   단가: {format_money(item.unit_price)}원")
+        print(f"   금액: {format_money(item.line_total)}원")
+
+    print("---------------------------")
+    print(f"합계: {format_money(order.total)}원")
+    print("===========================")
 
 def parse_int_arg(args: list[str], name: str) -> int | None:
     if not args:
