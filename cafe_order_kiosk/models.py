@@ -52,6 +52,7 @@ class Order:
     paid_at: datetime | None = None
     canceled_at: datetime | None = None
     note: str | None = None
+    order_type: str = "매장"
     payment: Payment | None = None
 
     @property
