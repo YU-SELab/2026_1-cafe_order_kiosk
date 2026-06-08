@@ -124,3 +124,26 @@ class KioskStore:
         if order is None:
             raise ValueError("Order not found")
         return order
+
+    def print_receipt(self, order_id: int) -> str:
+        order = self._require_order(order_id)
+    
+        receipt = []
+        receipt.append("===== 영수증 =====")
+        receipt.append(f"주문번호 : {order.id}")
+    
+        for item in order.items:
+            receipt.append(
+                f"{item.name} {item.quantity}개 - {item.unit_price * item.quantity}원"
+            )
+    
+        receipt.append("----------------")
+    
+        receipt.append(f"총 금액 : {order.total}원")
+    
+        if order.payment:
+            receipt.append(f"결제수단 : {order.payment.method}")
+    
+        receipt.append("================")
+    
+        return "\n".join(receipt)
