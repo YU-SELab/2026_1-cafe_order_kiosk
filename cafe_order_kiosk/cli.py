@@ -3,7 +3,7 @@ from __future__ import annotations
 import shlex
 from dataclasses import dataclass
 
-from cafe_order_kiosk.models import OrderStatus
+from cafe_order_kiosk.models import Order, OrderStatus
 from cafe_order_kiosk.kiosk_store import KioskStore
 from cafe_order_kiosk.utils import format_money
 
@@ -55,7 +55,7 @@ def print_help() -> None:
     print("명령어:")
     print("\t메뉴")
     print("\t주문 생성 [메모]")
-    print("\t주문 선택 <주문_id>")
+    print("\t주문 선택 <주문_id|메모>")
     print("\t주문 추가 <메뉴_id> <수량> [옵션]")
     print("\t주문 삭제 <라인번호>")
     print("\t주문 조회")
@@ -89,12 +89,8 @@ def handle_order(store: KioskStore, state: CLIState, args: list[str]) -> None:
         state.current_order_id = order.id
         print(f"주문 #{order.id}가 생성되었습니다.")
     elif action in {"선택", "select"}:
-        order_id = parse_int_arg(tail, "order_id")
-        if order_id is None:
-            return
-        order = store.get_order(order_id)
+        order = find_order_for_selection(store, tail)
         if order is None:
-            print("주문을 찾을 수 없습니다.")
             return
         state.current_order_id = order.id
         print(f"주문 #{order.id}를 선택했습니다.")
@@ -237,6 +233,33 @@ def parse_int_arg(args: list[str], name: str) -> int | None:
     except ValueError:
         print(f"잘못된 값: {name}")
         return None
+
+
+def find_order_for_selection(store: KioskStore, args: list[str]) -> Order | None:
+    if not args:
+        print("필수 값이 없습니다: order_id 또는 메모")
+        return None
+
+    selector = " ".join(args).strip()
+    try:
+        order_id = int(selector)
+    except ValueError:
+        matches = store.find_orders_by_note(selector)
+        if not matches:
+            print("주문을 찾을 수 없습니다.")
+            return None
+        if len(matches) > 1:
+            print("메모가 일치하는 주문이 여러 개 있습니다. 더 구체적으로 입력하세요.")
+            for order in matches:
+                note = f" - {order.note}" if order.note else ""
+                print(f"  #{order.id}{note}")
+            return None
+        return matches[0]
+
+    order = store.get_order(order_id)
+    if order is None:
+        print("주문을 찾을 수 없습니다.")
+    return order
 
 
 def parse_status(raw: str) -> OrderStatus | None:

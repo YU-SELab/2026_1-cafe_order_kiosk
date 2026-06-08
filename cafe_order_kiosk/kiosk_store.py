@@ -55,6 +55,17 @@ class KioskStore:
     def get_order(self, order_id: int) -> Order | None:
         return self._orders.get(order_id)
 
+    def find_orders_by_note(self, note_query: str) -> list[Order]:
+        normalized_query = note_query.casefold().strip()
+        if not normalized_query:
+            return []
+
+        return [
+            order
+            for order in self.list_orders()
+            if order.note and normalized_query in order.note.casefold()
+        ]
+
     def add_item(
         self,
         order_id: int,
