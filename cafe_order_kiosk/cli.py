@@ -7,6 +7,9 @@ from cafe_order_kiosk.models import OrderStatus
 from cafe_order_kiosk.kiosk_store import KioskStore
 from cafe_order_kiosk.utils import format_money
 
+VALID_SIZES = {"small", "medium", "large"}
+VALID_ICE = {"none", "less", "normal", "extra"}
+MAX_SHOT = 3
 
 @dataclass
 class CLIState:
@@ -56,7 +59,7 @@ def print_help() -> None:
     print("\t메뉴")
     print("\t주문 생성 [메모]")
     print("\t주문 선택 <주문_id>")
-    print("\t주문 추가 <메뉴_id> <수량> [옵션]")
+    print("\t주문 추가 <메뉴_id> <수량> size:large,shot:2,ice:less")
     print("\t주문 삭제 <라인번호>")
     print("\t주문 조회")
     print("\t주문 취소")
@@ -116,6 +119,14 @@ def handle_order(store: KioskStore, state: CLIState, args: list[str]) -> None:
             if options_text
             else []
         )
+
+        valid, error_message = validate_options(options)
+
+        if not valid:
+            print(error_message)
+            return
+
+
         try:
             store.add_item(state.current_order_id, menu_id, quantity, options)
         except ValueError as exc:
@@ -220,11 +231,15 @@ def print_order(order) -> None:
         return
 
     for idx, item in enumerate(order.items, start=1):
-        options = f" [{', '.join(item.options)}]" if item.options else ""
+
         print(
-            f"  {idx}. {item.name}{options} x{item.quantity}"
+            f"  {idx}. {item.name} x{item.quantity}"
             f" - {format_money(item.line_total)}"
-        )
+    )
+
+        if item.options:
+            for option in item.options:
+                print(f"      - {option}")
     print(f"합계: {format_money(order.total)}")
 
 
@@ -238,6 +253,36 @@ def parse_int_arg(args: list[str], name: str) -> int | None:
         print(f"잘못된 값: {name}")
         return None
 
+def validate_options(options: list[str]) -> tuple[bool, str]:
+    for option in options:
+
+        if option.startswith("size:"):
+            value = option.split(":", 1)[1]
+
+            if value not in VALID_SIZES:
+                return False, f"잘못된 사이즈 옵션: {value}"
+
+        elif option.startswith("ice:"):
+            value = option.split(":", 1)[1]
+
+            if value not in VALID_ICE:
+                return False, f"잘못된 얼음 옵션: {value}"
+
+        elif option.startswith("shot:"):
+            value = option.split(":", 1)[1]
+
+            try:
+                shot_count = int(value)
+            except ValueError:
+                return False, "샷 수는 숫자여야 합니다."
+
+            if shot_count < 0 or shot_count > MAX_SHOT:
+                return False, "샷 수는 0~3 사이여야 합니다."
+
+        else:
+            return False, f"알 수 없는 옵션: {option}"
+
+    return True, ""
 
 def parse_status(raw: str) -> OrderStatus | None:
     normalized = raw.lower()
