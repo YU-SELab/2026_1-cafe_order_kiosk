@@ -192,6 +192,10 @@ def handle_pay(store: KioskStore, state: CLIState, args: list[str]) -> None:
     amount = None
     if len(args) > 1:
         amount = parse_int_arg(args[1:2], "amount")
+        order = store.get_order(state.current_order_id)
+        if order.total >= 10000:
+            amount = int(order.total * 0.9)
+            print(f"🎉 10,000원 이상 주문으로 10% 할인이 적용되었습니다! 최종 금액: {amount}원")
         if amount is None:
             return
 
