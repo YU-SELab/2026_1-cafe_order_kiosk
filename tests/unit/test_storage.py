@@ -63,3 +63,41 @@ def test_cancel_paid_order_is_error() -> None:
 
     with pytest.raises(ValueError, match="Paid order cannot be canceled"):
         store.cancel_order(order.id)
+
+
+def test_apply_coupon_reduces_payable_total() -> None:
+    store = KioskStore.with_default_menu()
+    order = store.create_order()
+
+    store.add_item(order.id, menu_item_id=1, quantity=2)
+    store.apply_coupon(order.id, "WELCOME500")
+
+    order = store.get_order(order.id)
+    assert order is not None
+    assert order.discount_amount == 500
+    assert order.payable_total == 6500
+
+
+def test_pay_order_with_coupon() -> None:
+    store = KioskStore.with_default_menu()
+    order = store.create_order()
+
+    store.add_item(order.id, menu_item_id=1, quantity=2)
+    store.apply_coupon(order.id, "WELCOME500")
+    store.pay_order(order.id, method="card", amount=6500)
+
+    order = store.get_order(order.id)
+    assert order is not None
+    assert order.status is OrderStatus.PAID
+    assert order.payment is not None
+    assert order.payment.amount == 6500
+
+
+def test_apply_invalid_coupon_code() -> None:
+    store = KioskStore.with_default_menu()
+    order = store.create_order()
+
+    store.add_item(order.id, menu_item_id=1, quantity=1)
+
+    with pytest.raises(ValueError, match="Invalid coupon code"):
+        store.apply_coupon(order.id, "INVALID")

@@ -18,6 +18,11 @@ DEFAULT_MENU: tuple[MenuItem, ...] = (
     MenuItem(id=10, name="Cheesecake", price=5200, category="dessert"),
 )
 
+DEFAULT_COUPONS: dict[str, int] = {
+    "WELCOME500": 500,
+    "COFFEE1000": 1000,
+}
+
 
 class KioskStore:
     def __init__(self, menu_items: Iterable[MenuItem] | None = None) -> None:
@@ -54,6 +59,30 @@ class KioskStore:
 
     def get_order(self, order_id: int) -> Order | None:
         return self._orders.get(order_id)
+
+    def apply_coupon(self, order_id: int, coupon_code: str) -> Order:
+        order = self._require_order(order_id)
+        if order.status is not OrderStatus.OPEN:
+            raise ValueError("Order is not open")
+        if not order.items:
+            raise ValueError("Order has no items")
+
+        normalized_code = coupon_code.strip().upper()
+        discount = DEFAULT_COUPONS.get(normalized_code)
+        if discount is None:
+            raise ValueError("Invalid coupon code")
+
+        order.coupon_code = normalized_code
+        order.discount_amount = min(discount, order.total)
+        return order
+
+    def remove_coupon(self, order_id: int) -> Order:
+        order = self._require_order(order_id)
+        if order.status is not OrderStatus.OPEN:
+            raise ValueError("Order is not open")
+        order.coupon_code = None
+        order.discount_amount = 0
+        return order
 
     def add_item(
         self,
@@ -111,7 +140,7 @@ class KioskStore:
             raise ValueError("Order is not open")
         if not order.items:
             raise ValueError("Order has no items")
-        if amount != order.total:
+        if amount != order.payable_total:
             raise ValueError("Payment amount does not match total")
 
         order.status = OrderStatus.PAID
