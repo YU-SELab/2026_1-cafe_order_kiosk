@@ -135,6 +135,26 @@ def handle_order(store: KioskStore, state: CLIState, args: list[str]) -> None:
             print(str(exc))
             return
         print("항목이 삭제되었습니다.")
+
+     elif action in {"감소", "minus"}:
+        # '주문 감소 <라인번호>' : 선택된 주문에서 특정 라인의 수량을 1 줄임
+        # 선택된 주문이 없으면 먼저 주문을 생성/선택하도록 안내
+        if state.current_order_id is None:
+            print("선택된 주문이 없습니다. 먼저 '주문 생성'을 사용하세요.")
+            return
+        # 줄일 대상 라인 번호(1부터 시작)를 정수로 파싱
+        line_index = parse_int_arg(tail, "line_index")
+        if line_index is None:
+            return
+        # 수량 감소 시도. 잘못된 라인/상태면 ValueError가 발생하므로 메시지 출력 후 중단
+        try:
+            store.decrease_item(state.current_order_id, line_index)
+        except ValueError as exc:
+            print(str(exc))
+            return
+        # decrease_item 내부에서 수량이 0이 되면 라인 자체가 제거됨
+        print("수량을 1 줄였습니다.")
+
     elif action in {"조회", "show"}:
         if state.current_order_id is None:
             print("선택된 주문이 없습니다. 먼저 '주문 생성'을 사용하세요.")
