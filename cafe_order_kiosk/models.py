@@ -52,6 +52,7 @@ class Order:
     paid_at: datetime | None = None
     canceled_at: datetime | None = None
     note: str | None = None
+    customer_name: str | None = None
     payment: Payment | None = None
 
     @property

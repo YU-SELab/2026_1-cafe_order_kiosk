@@ -55,6 +55,18 @@ class KioskStore:
     def get_order(self, order_id: int) -> Order | None:
         return self._orders.get(order_id)
 
+    def set_customer_name(self, order_id: int, customer_name: str) -> Order:
+        order = self._require_order(order_id)
+        if order.status is not OrderStatus.OPEN:
+            raise ValueError("Order is not open")
+
+        normalized_name = customer_name.strip()
+        if not normalized_name:
+            raise ValueError("Customer name is required")
+
+        order.customer_name = normalized_name
+        return order
+
     def add_item(
         self,
         order_id: int,

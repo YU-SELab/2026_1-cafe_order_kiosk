@@ -3,7 +3,7 @@ from __future__ import annotations
 import shlex
 from dataclasses import dataclass
 
-from cafe_order_kiosk.models import OrderStatus
+from cafe_order_kiosk.models import Order, OrderStatus
 from cafe_order_kiosk.kiosk_store import KioskStore
 from cafe_order_kiosk.utils import format_money
 
@@ -56,6 +56,7 @@ def print_help() -> None:
     print("\t메뉴")
     print("\t주문 생성 [메모]")
     print("\t주문 선택 <주문_id>")
+    print("\t주문 고객명 <호출명>")
     print("\t주문 추가 <메뉴_id> <수량> [옵션]")
     print("\t주문 삭제 <라인번호>")
     print("\t주문 조회")
@@ -78,7 +79,7 @@ def handle_menu(store: KioskStore) -> None:
 
 def handle_order(store: KioskStore, state: CLIState, args: list[str]) -> None:
     if not args:
-        print("주문 명령어: 생성, 선택, 추가, 삭제, 조회, 취소")
+        print("주문 명령어: 생성, 선택, 고객명, 추가, 삭제, 조회, 취소")
         return
 
     action, tail = args[0], args[1:]
@@ -92,12 +93,26 @@ def handle_order(store: KioskStore, state: CLIState, args: list[str]) -> None:
         order_id = parse_int_arg(tail, "order_id")
         if order_id is None:
             return
-        order = store.get_order(order_id)
-        if order is None:
+        selected_order = store.get_order(order_id)
+        if selected_order is None:
             print("주문을 찾을 수 없습니다.")
             return
-        state.current_order_id = order.id
-        print(f"주문 #{order.id}를 선택했습니다.")
+        state.current_order_id = selected_order.id
+        print(f"주문 #{selected_order.id}를 선택했습니다.")
+    elif action in {"고객명", "호출명", "name", "call"}:
+        if state.current_order_id is None:
+            print("선택된 주문이 없습니다. 먼저 '주문 생성'을 사용하세요.")
+            return
+        customer_name = " ".join(tail).strip()
+        if not customer_name:
+            print("사용법: 주문 고객명 <호출명>")
+            return
+        try:
+            named_order = store.set_customer_name(state.current_order_id, customer_name)
+        except ValueError as exc:
+            print(str(exc))
+            return
+        print(f"주문 #{named_order.id} 호출명: {named_order.customer_name}")
     elif action in {"추가", "add"}:
         if state.current_order_id is None:
             print("선택된 주문이 없습니다. 먼저 '주문 생성'을 사용하세요.")
@@ -139,11 +154,11 @@ def handle_order(store: KioskStore, state: CLIState, args: list[str]) -> None:
         if state.current_order_id is None:
             print("선택된 주문이 없습니다. 먼저 '주문 생성'을 사용하세요.")
             return
-        order = store.get_order(state.current_order_id)
-        if order is None:
+        current_order = store.get_order(state.current_order_id)
+        if current_order is None:
             print("주문을 찾을 수 없습니다.")
             return
-        print_order(order)
+        print_order(current_order)
     elif action in {"취소", "cancel"}:
         if state.current_order_id is None:
             print("선택된 주문이 없습니다. 먼저 '주문 생성'을 사용하세요.")
@@ -175,8 +190,10 @@ def handle_orders(store: KioskStore, args: list[str]) -> None:
         return
 
     for order in orders:
+        customer = f" [{order.customer_name}]" if order.customer_name else ""
         print(
-            f"  #{order.id} {format_status(order.status)} - {format_money(order.total)}"
+            f"  #{order.id}{customer} {format_status(order.status)}"
+            f" - {format_money(order.total)}"
         )
 
 
@@ -211,8 +228,10 @@ def handle_pay(store: KioskStore, state: CLIState, args: list[str]) -> None:
     print(f"주문 #{order.id} 결제 완료 ({method}).")
 
 
-def print_order(order) -> None:
+def print_order(order: Order) -> None:
     print(f"주문 #{order.id} ({format_status(order.status)})")
+    if order.customer_name:
+        print(f"호출명: {order.customer_name}")
     if order.note:
         print(f"메모: {order.note}")
     if not order.items:
@@ -253,6 +272,7 @@ def parse_status(raw: str) -> OrderStatus | None:
     if status is None:
         print("잘못된 상태입니다. 진행중, 결제완료, 취소 중에서 선택하세요.")
     return status
+
 
 def format_status(status: OrderStatus) -> str:
     status_map = {
