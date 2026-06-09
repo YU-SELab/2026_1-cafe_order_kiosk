@@ -32,8 +32,22 @@ class OrderItem:
     options: list[str] = field(default_factory=list)
 
     @property
+    def extra_charge(self) -> int:
+        """[신규 기능] 선택된 옵션을 분석하여 추가 금액을 계산 (샷추가: 500원, 시럽추가: 300원)"""
+        charge = 0
+        for option in self.options:
+            # 공백을 제거하고 매칭 확인
+            opt_clean = option.replace(" ", "")
+            if "샷추가" in opt_clean:
+                charge += 500
+            elif "시럽추가" in opt_clean:
+                charge += 300
+        return charge
+
+    @property
     def line_total(self) -> int:
-        return self.unit_price * self.quantity
+        """[신규 기능 반영] (기본 단가 + 옵션 추가금) * 수량으로 총액 계산"""
+        return (self.unit_price + self.extra_charge) * self.quantity
 
 
 @dataclass(frozen=True)
