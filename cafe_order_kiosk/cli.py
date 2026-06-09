@@ -38,7 +38,7 @@ def run_cli() -> int:
         elif command in {"도움말", "help"}:
             print_help()
         elif command in {"메뉴", "menu"}:
-            handle_menu(store)
+            handle_menu(store, args)
         elif command in {"주문", "order"}:
             handle_order(store, state, args)
         elif command in {"주문목록", "orders"}:
@@ -54,6 +54,9 @@ def run_cli() -> int:
 def print_help() -> None:
     print("명령어:")
     print("\t메뉴")
+    print('\t메뉴 추가 "메뉴이름" "카테고리" <가격>')
+    print('\t메뉴 수정 <메뉴 id> "변경이름" "변경카테고리" <변경가격> - 수정하고 싶지 않은 항목은 N을 입력')
+    print("\t메뉴 삭제 <메뉴 id>")
     print("\t주문 생성 [메모]")
     print("\t주문 선택 <주문_id>")
     print("\t주문 추가 <메뉴_id> <수량> [옵션]")
@@ -66,14 +69,68 @@ def print_help() -> None:
     print("\t종료")
 
 
-def handle_menu(store: KioskStore) -> None:
-    print("메뉴:")
-    for item in store.list_menu():
-        description = f" - {item.description}" if item.description else ""
-        print(
-            f"\t{item.id}. {item.name} ({item.category}) - {format_money(item.price)}"
-            f"{description}"
-        )
+def handle_menu(store: KioskStore, args: list[str]) -> None:
+    if not args:
+        print("메뉴:")
+        for item in store.list_menu():
+            description = f" - {item.description}" if item.description else ""
+            print(
+                f"\t{item.id}. {item.name} ({item.category}) - {format_money(item.price)}"
+                f"{description}"
+            )
+        return
+    action, tail = args[0], args[1:]
+
+    if action in {"추가", "add"}:
+        if len(tail) < 3:
+            print("사용법: 메뉴 추가/add <\"메뉴이름\"> <\"메뉴 품목\"> <가격>")
+            print("예시: menu add \"Red bean bread\" \"Bakery\" 3000")
+            return
+        name, category, price_str = tail[0], tail[1], tail[2]
+        try:
+            price = int(price_str.replace(",", ""))
+            store.add_menu_item(name, category, price)
+            print(f"메뉴 '{name}'이(가) 성공적으로 추가되었습니다.")
+        except ValueError as exc:
+            print(str(exc))
+
+    elif action in {"수정", "amend"}:
+        if len(tail) < 4:
+            print("사용법: 메뉴 수정/amend <메뉴 id> <수정할 메뉴 이름> <수정할 메뉴 품목> <수정할 메뉴 가격>")
+            print("예시: menu amend 1 \"Red bean bread\" N 8000")
+            return
+        try:
+            menu_id = int(tail[0])
+        except ValueError:
+            print("잘못된 값: menu_id는 숫자여야 합니다.")
+            return
+        name, category, price_str = tail[1], tail[2], tail[3]
+        if price_str.upper() == "N":
+            price = None
+        else:
+            try:
+                price = int(price_str.replace(",", ""))
+            except ValueError:
+                print("잘못된 값: 가격은 숫자이거나 'N'이어야 합니다.")
+                return
+        try:
+            store.update_menu_item(menu_id, name, category, price)
+            print(f"메뉴 #{menu_id}번이 성공적으로 수정되었습니다.")
+        except ValueError as exc:
+            print(str(exc))
+
+    elif action in {"삭제", "delete"}:
+        if not tail:
+            print("사용법: 메뉴 삭제/delete <메뉴 id>")
+            return
+        try:
+            menu_id = int(tail[0])
+            store.delete_menu_item(menu_id)
+            print(f"메뉴 #{menu_id}번이 삭제되었으며, 전체 메뉴 번호가 재정렬되었습니다.")
+        except ValueError as exc:
+            print(str(exc))
+    else:
+        print("알 수 없는 메뉴 명령어입니다.")
 
 
 def handle_order(store: KioskStore, state: CLIState, args: list[str]) -> None:

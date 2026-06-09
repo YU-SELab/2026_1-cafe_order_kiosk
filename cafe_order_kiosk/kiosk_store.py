@@ -1,5 +1,6 @@
-from __future__ import annotations
+﻿from __future__ import annotations
 
+import dataclasses
 from collections.abc import Iterable
 
 from cafe_order_kiosk.models import MenuItem, Order, OrderItem, OrderStatus, Payment
@@ -37,6 +38,35 @@ class KioskStore:
 
     def get_menu_item(self, menu_item_id: int) -> MenuItem | None:
         return self._menu.get(menu_item_id)
+
+    def add_menu_item(self, name: str, category: str, price: int) -> MenuItem:
+        if any(item.name == name for item in self._menu.values()):
+            raise ValueError("메뉴 추가 실패! 이미 존재하는 메뉴 이름입니다.")
+        next_id = len(self._menu) + 1
+        item = MenuItem(id=next_id, name=name, price=price, category=category)
+        self._menu[next_id] = item
+        return item
+
+    def update_menu_item(self, menu_id: int, name: str, category: str, price: int | None) -> MenuItem:
+        if menu_id not in self._menu:
+            raise ValueError("존재하지 않는 메뉴 목록입니다!")
+        old_item = self._menu[menu_id]
+        new_name = old_item.name if name.upper() == "N" else name
+        new_category = old_item.category if category.upper() == "N" else category
+        new_price = old_item.price if price is None else price  
+        new_item = dataclasses.replace(old_item, name=new_name, category=new_category, price=new_price)
+        self._menu[menu_id] = new_item
+        return new_item
+
+    def delete_menu_item(self, menu_id: int) -> None:
+        if menu_id not in self._menu:
+            raise ValueError("존재하지 않는 메뉴 목록입니다!")
+        self._menu.pop(menu_id)     
+        remaining_items = sorted(self._menu.values(), key=lambda item: item.id)
+        self._menu = {}
+        for new_id, item in enumerate(remaining_items, start=1):
+            updated_item = dataclasses.replace(item, id=new_id)
+            self._menu[new_id] = updated_item
 
     def create_order(self, note: str | None = None) -> Order:
         order_id = self._next_order_id
