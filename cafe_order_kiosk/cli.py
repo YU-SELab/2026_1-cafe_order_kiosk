@@ -3,7 +3,7 @@ from __future__ import annotations
 import shlex
 from dataclasses import dataclass
 
-from cafe_order_kiosk.models import OrderStatus
+from cafe_order_kiosk.models import OrderStatus, ItemOption  # ItemOption 추가 import
 from cafe_order_kiosk.kiosk_store import KioskStore
 from cafe_order_kiosk.utils import format_money
 
@@ -56,7 +56,7 @@ def print_help() -> None:
     print("\t메뉴")
     print("\t주문 생성 [메모]")
     print("\t주문 선택 <주문_id>")
-    print("\t주문 추가 <메뉴_id> <수량> [옵션]")
+    print("\t주문 추가 <메뉴_id> <수량> [옵션1:값1,옵션2:값2...]")
     print("\t주문 삭제 <라인번호>")
     print("\t주문 조회")
     print("\t주문 취소")
@@ -103,19 +103,22 @@ def handle_order(store: KioskStore, state: CLIState, args: list[str]) -> None:
             print("선택된 주문이 없습니다. 먼저 '주문 생성'을 사용하세요.")
             return
         if len(tail) < 2:
-            print("사용법: 주문 추가 <메뉴_id> <수량> [옵션]")
+            print("사용법: 주문 추가 <메뉴_id> <수량> [옵션1:값1,옵션2:값2...]")
             return
         menu_id = parse_int_arg(tail[:1], "menu_id")
         quantity = parse_int_arg(tail[1:2], "qty")
         if menu_id is None or quantity is None:
             return
 
-        options_text = " ".join(tail[2:]).strip()
-        options = (
-            [option.strip() for option in options_text.split(",") if option.strip()]
-            if options_text
-            else []
-        )
+        # 옵션 파싱 로직: "사이즈:Large,샷:1" -> [ItemOption("사이즈", "Large"), ItemOption("샷", "1")]
+        options = []
+        if len(tail) > 2:
+            options_str = tail[2]
+            for part in options_str.split(","):
+                if ":" in part:
+                    name, val = part.split(":", 1)
+                    options.append(ItemOption(name=name.strip(), value=val.strip()))
+        
         try:
             store.add_item(state.current_order_id, menu_id, quantity, options)
         except ValueError as exc:
@@ -176,88 +179,4 @@ def handle_orders(store: KioskStore, args: list[str]) -> None:
 
     for order in orders:
         print(
-            f"  #{order.id} {format_status(order.status)} - {format_money(order.total)}"
-        )
-
-
-def handle_pay(store: KioskStore, state: CLIState, args: list[str]) -> None:
-    if state.current_order_id is None:
-        print("선택된 주문이 없습니다. 먼저 '주문 생성'을 사용하세요.")
-        return
-    if not args:
-        print("사용법: 결제 <방법> [금액]")
-        return
-
-    method = args[0]
-    amount = None
-    if len(args) > 1:
-        amount = parse_int_arg(args[1:2], "amount")
-        if amount is None:
-            return
-
-    order = store.get_order(state.current_order_id)
-    if order is None:
-        print("주문을 찾을 수 없습니다.")
-        return
-    if amount is None:
-        amount = order.total
-
-    try:
-        store.pay_order(order.id, method, amount)
-    except ValueError as exc:
-        print(str(exc))
-        return
-
-    print(f"주문 #{order.id} 결제 완료 ({method}).")
-
-
-def print_order(order) -> None:
-    print(f"주문 #{order.id} ({format_status(order.status)})")
-    if order.note:
-        print(f"메모: {order.note}")
-    if not order.items:
-        print("  (비어 있음)")
-        return
-
-    for idx, item in enumerate(order.items, start=1):
-        options = f" [{', '.join(item.options)}]" if item.options else ""
-        print(
-            f"  {idx}. {item.name}{options} x{item.quantity}"
-            f" - {format_money(item.line_total)}"
-        )
-    print(f"합계: {format_money(order.total)}")
-
-
-def parse_int_arg(args: list[str], name: str) -> int | None:
-    if not args:
-        print(f"필수 값이 없습니다: {name}")
-        return None
-    try:
-        return int(args[0])
-    except ValueError:
-        print(f"잘못된 값: {name}")
-        return None
-
-
-def parse_status(raw: str) -> OrderStatus | None:
-    normalized = raw.lower()
-    status_map = {
-        "open": OrderStatus.OPEN,
-        "paid": OrderStatus.PAID,
-        "canceled": OrderStatus.CANCELED,
-        "진행중": OrderStatus.OPEN,
-        "결제완료": OrderStatus.PAID,
-        "취소": OrderStatus.CANCELED,
-    }
-    status = status_map.get(normalized)
-    if status is None:
-        print("잘못된 상태입니다. 진행중, 결제완료, 취소 중에서 선택하세요.")
-    return status
-
-def format_status(status: OrderStatus) -> str:
-    status_map = {
-        OrderStatus.OPEN: "진행중",
-        OrderStatus.PAID: "결제완료",
-        OrderStatus.CANCELED: "취소",
-    }
-    return status_map.get(status, status.value)
+            f"  #{order.id} {format_status(order.status)}

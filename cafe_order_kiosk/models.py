@@ -24,16 +24,26 @@ class MenuItem:
 
 
 @dataclass
+class ItemOption:
+    """주문 항목의 세부 옵션 (예: 샷 추가, 사이즈 업)"""
+    name: str          # 옵션 이름 (예: "샷", "사이즈")
+    value: str         # 옵션 값 (예: "1", "Large")
+    extra_price: int = 0  # 옵션에 따른 추가 금액
+
+
+@dataclass
 class OrderItem:
     menu_item_id: int
     name: str
     unit_price: int
     quantity: int
-    options: list[str] = field(default_factory=list)
+    options: list[ItemOption] = field(default_factory=list)
 
     @property
     def line_total(self) -> int:
-        return self.unit_price * self.quantity
+        # (기본 가격 + 옵션당 추가 가격의 합) * 수량
+        option_total = sum(opt.extra_price for opt in self.options)
+        return (self.unit_price + option_total) * self.quantity
 
 
 @dataclass(frozen=True)
