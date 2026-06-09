@@ -94,31 +94,17 @@ class KioskStore:
         order.items.pop(line_index - 1)
         return order
 
-    def cancel_order(self, order_id: int) -> Order:
-        order = self._require_order(order_id)
-        if order.status is OrderStatus.CANCELED:
-            return order
-        if order.status is OrderStatus.PAID:
-            raise ValueError("Paid order cannot be canceled")
-
-        order.status = OrderStatus.CANCELED
-        order.canceled_at = utc_now()
-        return order
-
     def pay_order(self, order_id: int, method: str, amount: int) -> Order:
         order = self._require_order(order_id)
         if order.status is not OrderStatus.OPEN:
             raise ValueError("Order is not open")
         if not order.items:
             raise ValueError("Order has no items")
-        if amount != order.total:
-            raise ValueError("Payment amount does not match total")
 
         order.status = OrderStatus.PAID
         order.paid_at = utc_now()
         order.payment = Payment(method=method, amount=amount, paid_at=order.paid_at)
         return order
-
     def _require_order(self, order_id: int) -> Order:
         order = self._orders.get(order_id)
         if order is None:

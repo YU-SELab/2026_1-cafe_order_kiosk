@@ -57,3 +57,32 @@ class Order:
     @property
     def total(self) -> int:
         return sum(item.line_total for item in self.items)
+class StampSystem:
+    def __init__(self):
+        self.stamps = 0
+
+    def calculate_discount(self, total_price):
+        if self.stamps >= 10:
+            return 3000
+        return 0
+
+    def use_coupon(self):
+        self.stamps -= 10
+    def earn_stamps(self, item_count):
+        self.stamps += item_count
+        print(f"[스탬프 적립] 음료 {item_count}잔 적립 완료 (보유 스탬프: {self.stamps}개)")
+class StampSystem:
+    def __init__(self):
+        self.stamps = 0
+
+    def calculate_discount(self, total_price):
+        if self.stamps >= 10:
+            return 3000
+        return 0
+
+    def use_coupon(self):
+        self.stamps -= 10
+
+    def earn_stamps(self, item_count):
+        self.stamps += item_count
+        print(f"[스탬프 적립] 음료 {item_count}잔 적립 완료 (보유 스탬프: {self.stamps}개)")
