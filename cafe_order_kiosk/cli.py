@@ -229,13 +229,27 @@ def print_order(order) -> None:
 
 
 def parse_int_arg(args: list[str], name: str) -> int | None:
+    field_messages = {
+        "order_id": ("주문 ID를 입력하세요. 사용법: 주문 선택 <주문_id>", "주문 ID는 정수여야 합니다."),
+        "menu_id": ("메뉴 ID를 입력하세요. 사용법: 주문 추가 <메뉴_id> <수량> [옵션]", "메뉴 ID는 정수여야 합니다."),
+        "qty": ("수량을 입력하세요. 사용법: 주문 추가 <메뉴_id> <수량> [옵션]", "수량은 정수여야 합니다."),
+        "line_index": ("라인 번호를 입력하세요. 사용법: 주문 삭제 <라인번호>", "라인 번호는 정수여야 합니다."),
+        "amount": ("결제 금액을 입력하세요. 사용법: 결제 <방법> [금액]", "결제 금액은 정수여야 합니다."),
+    }
+
+    missing_message, invalid_message = field_messages.get(
+        name,
+        (f"필수 값이 없습니다: {name}", f"잘못된 값입니다: {name}"),
+    )
+
     if not args:
-        print(f"필수 값이 없습니다: {name}")
+        print(missing_message)
         return None
+
     try:
         return int(args[0])
     except ValueError:
-        print(f"잘못된 값: {name}")
+        print(invalid_message)
         return None
 
 
