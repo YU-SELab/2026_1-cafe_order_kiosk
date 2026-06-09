@@ -18,6 +18,13 @@ DEFAULT_MENU: tuple[MenuItem, ...] = (
     MenuItem(id=10, name="Cheesecake", price=5200, category="dessert"),
 )
 
+ALLOWED_PAYMENT_METHODS = {
+    "card": "card",
+    "카드": "card",
+    "cash": "cash",
+    "현금": "cash",
+}
+
 
 class KioskStore:
     def __init__(self, menu_items: Iterable[MenuItem] | None = None) -> None:
@@ -105,22 +112,41 @@ class KioskStore:
         order.canceled_at = utc_now()
         return order
 
-    def pay_order(self, order_id: int, method: str, amount: int) -> Order:
+    def pay_order(self, order_id: int, method: str, amount: int) -> tuple[Order, int]:
         order = self._require_order(order_id)
         if order.status is not OrderStatus.OPEN:
             raise ValueError("Order is not open")
         if not order.items:
             raise ValueError("Order has no items")
-        if amount != order.total:
-            raise ValueError("Payment amount does not match total")
+
+        normalized_method = self._normalize_payment_method(method)
+
+        if normalized_method == "card":
+            if amount != order.total:
+                raise ValueError("카드 결제 금액은 주문 합계와 정확히 일치해야 합니다.")
+            change = 0
+        else:  # cash
+            if amount < order.total:
+                raise ValueError("현금 결제 금액이 주문 합계보다 부족합니다.")
+            change = amount - order.total
 
         order.status = OrderStatus.PAID
         order.paid_at = utc_now()
-        order.payment = Payment(method=method, amount=amount, paid_at=order.paid_at)
-        return order
+        order.payment = Payment(
+            method=normalized_method,
+            amount=amount,
+            paid_at=order.paid_at,
+        )
+        return order, change
 
     def _require_order(self, order_id: int) -> Order:
         order = self._orders.get(order_id)
         if order is None:
             raise ValueError("Order not found")
         return order
+
+    def _normalize_payment_method(self, method: str) -> str:
+        normalized = ALLOWED_PAYMENT_METHODS.get(method.strip().lower())
+        if normalized is None:
+            raise ValueError("지원하지 않는 결제 수단입니다.")
+        return normalized

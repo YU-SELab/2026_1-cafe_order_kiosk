@@ -203,12 +203,16 @@ def handle_pay(store: KioskStore, state: CLIState, args: list[str]) -> None:
         amount = order.total
 
     try:
-        store.pay_order(order.id, method, amount)
+        paid_order, change = store.pay_order(order.id, method, amount)
     except ValueError as exc:
-        print(str(exc))
+        print(f"결제 불가: {exc}")
         return
 
-    print(f"주문 #{order.id} 결제 완료 ({method}).")
+    payment_method_label = "카드" if paid_order.payment and paid_order.payment.method == "card" else "현금"
+    print(f"주문 #{paid_order.id} 결제 완료 ({payment_method_label})")
+    if payment_method_label == "현금" and change > 0:
+        print(f"거스름돈: {format_money(change)}")
+
 
 
 def print_order(order) -> None:
