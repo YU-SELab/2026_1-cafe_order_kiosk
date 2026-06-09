@@ -54,6 +54,23 @@ class KioskStore:
 
     def get_order(self, order_id: int) -> Order | None:
         return self._orders.get(order_id)
+    
+    def set_menu_availability(self, menu_item_id: int, is_available: bool) -> MenuItem:
+        menu_item = self._menu.get(menu_item_id)
+        
+        if menu_item is None:
+            raise ValueError("Menu item not found") 
+
+        updated_item = MenuItem(
+        id=menu_item.id,
+        name=menu_item.name,
+        price=menu_item.price,
+        category=menu_item.category,
+        description=menu_item.description,
+        is_available=is_available,
+    )
+        self._menu[menu_item_id] = updated_item
+        return updated_item
 
     def add_item(
         self,
