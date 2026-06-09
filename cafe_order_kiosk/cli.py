@@ -4,7 +4,7 @@ import shlex
 from dataclasses import dataclass
 
 from cafe_order_kiosk.models import OrderStatus
-from cafe_order_kiosk.kiosk_store import KioskStore
+from cafe_order_kiosk.kiosk_store import KioskStore, OPTION_PRICE_MAP
 from cafe_order_kiosk.utils import format_money
 
 
@@ -57,6 +57,7 @@ def print_help() -> None:
     print("\t주문 생성 [메모]")
     print("\t주문 선택 <주문_id>")
     print("\t주문 추가 <메뉴_id> <수량> [옵션]")
+    print("\t\t옵션: large, extra-shot, less-ice")
     print("\t주문 삭제 <라인번호>")
     print("\t주문 조회")
     print("\t주문 취소")
@@ -74,6 +75,12 @@ def handle_menu(store: KioskStore) -> None:
             f"\t{item.id}. {item.name} ({item.category}) - {format_money(item.price)}"
             f"{description}"
         )
+    
+    option_descriptions = [
+        f"{name} +{format_money(price)}원" if price > 0 else f"{name} +0원"
+        for name, price in OPTION_PRICE_MAP.items()
+    ]
+    print(f"옵션: {', '.join(option_descriptions)}")
 
 
 def handle_order(store: KioskStore, state: CLIState, args: list[str]) -> None:
@@ -221,11 +228,19 @@ def print_order(order) -> None:
 
     for idx, item in enumerate(order.items, start=1):
         options = f" [{', '.join(item.options)}]" if item.options else ""
+        option_price = (
+            f" / 옵션 + {format_money(item.option_price)}원"
+            if item.option_price else ""
+        )
         print(
             f"  {idx}. {item.name}{options} x{item.quantity}"
             f" - {format_money(item.line_total)}"
         )
-    print(f"합계: {format_money(order.total)}")
+        print(
+            f"     단가: {format_money(item.unit_price)}원"
+            f"{option_price}"
+        )
+    print(f"합계: {format_money(order.total)}원")
 
 
 def parse_int_arg(args: list[str], name: str) -> int | None:

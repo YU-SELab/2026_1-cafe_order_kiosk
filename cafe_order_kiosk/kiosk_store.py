@@ -18,6 +18,11 @@ DEFAULT_MENU: tuple[MenuItem, ...] = (
     MenuItem(id=10, name="Cheesecake", price=5200, category="dessert"),
 )
 
+OPTION_PRICE_MAP: dict[str, int] = {
+    "large": 1000,
+    "extra-shot": 500,
+    "less-ice": 0,
+}
 
 class KioskStore:
     def __init__(self, menu_items: Iterable[MenuItem] | None = None) -> None:
@@ -55,6 +60,14 @@ class KioskStore:
     def get_order(self, order_id: int) -> Order | None:
         return self._orders.get(order_id)
 
+    def calculate_option_price(self, options: list[str]) -> int:
+        total = 0
+        for option in options:
+            if option not in OPTION_PRICE_MAP:
+                raise ValueError(f"지원하지 않는 옵션입니다.: {option}")
+            total += OPTION_PRICE_MAP[option]
+        return total
+    
     def add_item(
         self,
         order_id: int,
@@ -74,12 +87,16 @@ class KioskStore:
         if not menu_item.is_available:
             raise ValueError("Menu item is not available")
 
+        item_options = options or []
+        option_price = self.calculate_option_price(item_options)
+
         order_item = OrderItem(
             menu_item_id=menu_item.id,
             name=menu_item.name,
             unit_price=menu_item.price,
             quantity=quantity,
-            options=options or [],
+            options=item_options,
+            option_price=option_price,
         )
         order.items.append(order_item)
         return order
