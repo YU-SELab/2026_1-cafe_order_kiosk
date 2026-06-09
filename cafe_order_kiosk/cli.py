@@ -1,8 +1,6 @@
 from __future__ import annotations
-
 import shlex
 from dataclasses import dataclass
-
 from cafe_order_kiosk.models import OrderStatus
 from cafe_order_kiosk.kiosk_store import KioskStore
 from cafe_order_kiosk.utils import format_money
@@ -19,6 +17,7 @@ def run_cli() -> int:
 
     print("카페 주문 키오스크")
     print("명령어 목록은 '도움말'을 입력하세요. 가격은 원 단위 정수입니다.")
+    print("💡 Tip: 옵션 추가 시 '옵션명+추가금액' 형태로 입력 가능합니다. (예: 샷추가+500)")
 
     while True:
         try:
@@ -56,7 +55,7 @@ def print_help() -> None:
     print("\t메뉴")
     print("\t주문 생성 [메모]")
     print("\t주문 선택 <주문_id>")
-    print("\t주문 추가 <메뉴_id> <수량> [옵션]")
+    print("\t주문 추가 <메뉴_id> <수량> [옵션명,옵션명+추가금액,...]")
     print("\t주문 삭제 <라인번호>")
     print("\t주문 조회")
     print("\t주문 취소")
@@ -116,6 +115,14 @@ def handle_order(store: KioskStore, state: CLIState, args: list[str]) -> None:
             if options_text
             else []
         )
+        
+        for opt in options:
+            if "+" in opt:
+                parts = opt.split("+")
+                if len(parts) != 2 or not parts[1].isdigit():
+                    print(f"잘못된 옵션 금액 형식입니다: '{opt}'. (예: 샷추가+500)")
+                    return
+
         try:
             store.add_item(state.current_order_id, menu_id, quantity, options)
         except ValueError as exc:
@@ -220,9 +227,17 @@ def print_order(order) -> None:
         return
 
     for idx, item in enumerate(order.items, start=1):
-        options = f" [{', '.join(item.options)}]" if item.options else ""
+        formatted_options = []
+        for opt in item.options:
+            if "+" in opt:
+                name, price = opt.split("+")
+                formatted_options.append(f"{name}(+{format_money(int(price))})")
+            else:
+                formatted_options.append(opt)
+                
+        options_text = f" [{', '.join(formatted_options)}]" if formatted_options else ""
         print(
-            f"  {idx}. {item.name}{options} x{item.quantity}"
+            f"  {idx}. {item.name}{options_text} x{item.quantity}"
             f" - {format_money(item.line_total)}"
         )
     print(f"합계: {format_money(order.total)}")
@@ -253,6 +268,7 @@ def parse_status(raw: str) -> OrderStatus | None:
     if status is None:
         print("잘못된 상태입니다. 진행중, 결제완료, 취소 중에서 선택하세요.")
     return status
+
 
 def format_status(status: OrderStatus) -> str:
     status_map = {
