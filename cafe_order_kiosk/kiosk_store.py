@@ -124,3 +124,34 @@ class KioskStore:
         if order is None:
             raise ValueError("Order not found")
         return order
+    
+    def generate_receipt_text(self, order_id: int) -> str:
+        order = self._require_order(order_id)
+        
+        if order.status is not OrderStatus.PAID or order.payment is None:
+            raise ValueError("결제가 완료되지 않은 주문입니다.")
+
+        lines = []
+        lines.append("================================")
+        lines.append("       CAFE ORDER KIOSK RECEIPT  ")
+        lines.append("================================")
+        lines.append(f"주문 번호 : #{order.id}")
+        
+        if order.paid_at:
+            lines.append(f"결제 일시 : {order.paid_at.strftime('%Y-%m-%d %H:%M:%S')}")
+        
+        lines.append(f"결제 수단 : {order.payment.method}")
+        lines.append("--------------------------------")
+        
+        for idx, item in enumerate(order.items, start=1):
+            options = f" [{', '.join(item.options)}]" if item.options else ""
+            lines.append(f"{idx}. {item.name}{options}")
+            lines.append(f"   x{item.quantity}   {format_money(item.line_total)}원")
+            
+        lines.append("--------------------------------")
+        lines.append(f"총 결제 금액: {format_money(order.payment.amount)}원")
+        lines.append("================================")
+        lines.append("    이용해 주셔서 감사합니다.   ")
+        lines.append("================================")
+        
+        return "\n".join(lines)
