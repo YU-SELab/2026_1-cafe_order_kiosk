@@ -5,7 +5,7 @@ from dataclasses import dataclass
 
 from cafe_order_kiosk.models import OrderStatus
 from cafe_order_kiosk.kiosk_store import KioskStore
-from cafe_order_kiosk.utils import format_money
+from cafe_order_kiosk.utils import format_money, format_receipt
 
 
 @dataclass
