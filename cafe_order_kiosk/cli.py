@@ -187,7 +187,11 @@ def handle_pay(store: KioskStore, state: CLIState, args: list[str]) -> None:
     if not args:
         print("사용법: 결제 <방법> [금액]")
         return
-
+    order_type = input("매장 이용 또는 테이크아웃? (매장/테이크아웃): ").strip()
+    if order_type not in {"매장", "테이크아웃"}:
+        print("매장 또는 테이크아웃 중에서 선택하세요.")
+        return
+    print(f"주문 유형: {order_type}")
     method = args[0]
     amount = None
     if len(args) > 1:
