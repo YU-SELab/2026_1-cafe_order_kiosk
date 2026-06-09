@@ -56,7 +56,7 @@ def print_help() -> None:
     print("\t메뉴")
     print("\t주문 생성 [메모]")
     print("\t주문 선택 <주문_id>")
-    print("\t주문 추가 <메뉴_id> <수량> [옵션]")
+    print("\t주문 추가 <메뉴_id> <수량> [옵션1,옵션2] (ex: 샷추가, 시럽추가)")
     print("\t주문 삭제 <라인번호>")
     print("\t주문 조회")
     print("\t주문 취소")
@@ -256,8 +256,8 @@ def parse_status(raw: str) -> OrderStatus | None:
 
 def format_status(status: OrderStatus) -> str:
     status_map = {
-        OrderStatus.OPEN: "진행중",
-        OrderStatus.PAID: "결제완료",
-        OrderStatus.CANCELED: "취소",
+        "open": "진행중",
+        "paid": "결제완료",
+        "canceled": "취소",
     }
     return status_map.get(status, status.value)
