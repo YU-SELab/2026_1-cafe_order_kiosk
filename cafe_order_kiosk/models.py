@@ -57,3 +57,9 @@ class Order:
     @property
     def total(self) -> int:
         return sum(item.line_total for item in self.items)
+
+# 회원 정보
+@dataclass(frozen=True)
+class Member:
+    name: str
+    password: str
