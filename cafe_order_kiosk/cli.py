@@ -38,7 +38,7 @@ def run_cli() -> int:
         elif command in {"도움말", "help"}:
             print_help()
         elif command in {"메뉴", "menu"}:
-            handle_menu(store)
+            handle_menu(store, args)
         elif command in {"주문", "order"}:
             handle_order(store, state, args)
         elif command in {"주문목록", "orders"}:
@@ -54,6 +54,8 @@ def run_cli() -> int:
 def print_help() -> None:
     print("명령어:")
     print("\t메뉴")
+    print("\t메뉴 품절 <메뉴_id>")
+    print("\t메뉴 판매 <메뉴_id>")
     print("\t주문 생성 [메모]")
     print("\t주문 선택 <주문_id>")
     print("\t주문 추가 <메뉴_id> <수량> [옵션]")
@@ -65,16 +67,47 @@ def print_help() -> None:
     print("\t도움말")
     print("\t종료")
 
+def handle_menu(store: KioskStore, args: list[str]) -> None:
+    if args:
+        action = args[0]
+        tail = args[1:]
 
-def handle_menu(store: KioskStore) -> None:
+        if action in {"품절", "soldout"}:
+            menu_id = parse_int_arg(tail, "menu_id")
+            if menu_id is None:
+                return
+            try:
+                item = store.set_menu_availability(menu_id, False)
+            except ValueError as exc:
+                print(str(exc))
+                return
+            print(f"{item.name} 메뉴가 품절 처리되었습니다.")
+            return
+
+        if action in {"판매", "available"}:
+            menu_id = parse_int_arg(tail, "menu_id")
+            if menu_id is None:
+                return
+            try:
+                item = store.set_menu_availability(menu_id, True)
+            except ValueError as exc:
+                print(str(exc))
+                return
+            print(f"{item.name} 메뉴가 판매 가능 상태로 변경되었습니다.")
+            return
+
+        print("알 수 없는 메뉴 명령어입니다.")
+        return
+
     print("메뉴:")
-    for item in store.list_menu():
+    for item in store.list_menu(only_available=False):
         description = f" - {item.description}" if item.description else ""
+        sold_out_label = "" if item.is_available else " [품절]"
         print(
             f"\t{item.id}. {item.name} ({item.category}) - {format_money(item.price)}"
             f"{description}"
+            f"{sold_out_label}"
         )
-
 
 def handle_order(store: KioskStore, state: CLIState, args: list[str]) -> None:
     if not args:
