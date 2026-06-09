@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import shlex
 from dataclasses import dataclass
+from datetime import timedelta
 
 from cafe_order_kiosk.models import OrderStatus
 from cafe_order_kiosk.kiosk_store import KioskStore
@@ -210,6 +211,18 @@ def handle_pay(store: KioskStore, state: CLIState, args: list[str]) -> None:
 
     print(f"주문 #{order.id} 결제 완료 ({method}).")
 
+    # --- 영수증 출력 선택 ---
+    while True:
+        choice = input("영수증을 출력하시겠습니까? (예/아니오): ").strip().lower()
+        if choice in ['예','네','y', 'yes']:
+            print_receipt(order, method, amount)
+            break
+        elif choice in ['아니오','아니요','n', 'no']:
+            print("결제가 마무리되었습니다.")
+            break
+        else:
+            print("잘못된 입력입니다. 예 또는 아니오를 입력해 주세요.")
+
 
 def print_order(order) -> None:
     print(f"주문 #{order.id} ({format_status(order.status)})")
@@ -227,6 +240,51 @@ def print_order(order) -> None:
         )
     print(f"합계: {format_money(order.total)}")
 
+
+def print_receipt(order, method: str, amount: int) -> None:
+    print("\n" + "=" * 40)
+    print("             영 수 증             ")
+    print("=" * 40)
+
+    # 주문 기본 정보
+    print(f"주문 번호 : {order.id}")
+
+    if order.paid_at:
+        kst_time = order.paid_at + timedelta(hours=9)
+        time_str = kst_time.strftime('%Y-%m-%d %H:%M:%S')
+    else:
+        time_str = '알 수 없음'
+    print(f"결제 일시 : {time_str}")
+    print("-" * 40)
+
+    # 주문 항목 리스트
+    print(f"{'메뉴명':<15} {'수량':>5} {'금액':>10}")
+    print("-" * 40)
+    for item in order.items:
+        options_str = f" (+{', '.join(item.options)})" if item.options else ""
+        name_disp = f"{item.name}{options_str}"
+        print(f"{name_disp:<15} {item.quantity:>5} {format_money(item.line_total):>10}")
+
+    print("-" * 40)
+
+    # 결제 금액
+    total = order.total
+    vat = int(total * 0.1)  # 부가세 10%
+    supply = total - vat
+
+    print(f"{'공급가액':<20} {format_money(supply):>15}")
+    print(f"{'부가세':<20} {format_money(vat):>15}")
+    print("-" * 40)
+    print(f"{'총 결제금액':<20} {format_money(total):>15}")
+    print(f"{'결제 수단':<20} {method:>15}")
+    print(f"{'받은 금액':<20} {format_money(amount):>15}")
+
+    if amount > total:
+        print(f"{'거스름돈':<20} {format_money(amount - total):>15}")
+
+    print("=" * 40)
+    print("        이용해 주셔서 감사합니다        ")
+    print("=" * 40 + "\n")
 
 def parse_int_arg(args: list[str], name: str) -> int | None:
     if not args:
