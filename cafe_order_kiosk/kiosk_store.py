@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
-from cafe_order_kiosk.models import MenuItem, Order, OrderItem, OrderStatus, Payment
+from cafe_order_kiosk.models import MenuItem, Order, OrderItem, OrderStatus, Payment, ItemOption
 from cafe_order_kiosk.utils import utc_now
 
 DEFAULT_MENU: tuple[MenuItem, ...] = (
@@ -60,7 +60,7 @@ class KioskStore:
         order_id: int,
         menu_item_id: int,
         quantity: int,
-        options: list[str] | None = None,
+        options: list[ItemOption] | None = None,  # 타입이 ItemOption 리스트로 변경됨
     ) -> Order:
         order = self._require_order(order_id)
         if order.status is not OrderStatus.OPEN:
