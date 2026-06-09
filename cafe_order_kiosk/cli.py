@@ -39,12 +39,17 @@ def run_cli() -> int:
             print_help()
         elif command in {"메뉴", "menu"}:
             handle_menu(store)
+        elif command in {"추천", "recommend"}:
+            handle_recommend(store)
         elif command in {"주문", "order"}:
             handle_order(store, state, args)
         elif command in {"주문목록", "orders"}:
             handle_orders(store, args)
         elif command in {"결제", "pay"}:
             handle_pay(store, state, args)
+        #영수증 명령어 라우팅 적용
+        elif command in {"영수증", "receipt"}:
+            handle_receipt(store, state)
         else:
             print("알 수 없는 명령입니다. '도움말'을 입력하세요.")
     print("종료합니다.")
@@ -54,6 +59,7 @@ def run_cli() -> int:
 def print_help() -> None:
     print("명령어:")
     print("\t메뉴")
+    print("\t추천")
     print("\t주문 생성 [메모]")
     print("\t주문 선택 <주문_id>")
     print("\t주문 추가 <메뉴_id> <수량> [옵션]")
@@ -62,6 +68,7 @@ def print_help() -> None:
     print("\t주문 취소")
     print("\t주문목록 목록 [진행중|결제완료|취소]")
     print("\t결제 <방법> [금액]")
+    print("\t영수증")  # 도움말 항목 추가
     print("\t도움말")
     print("\t종료")
 
@@ -74,6 +81,33 @@ def handle_menu(store: KioskStore) -> None:
             f"\t{item.id}. {item.name} ({item.category}) - {format_money(item.price)}"
             f"{description}"
         )
+
+
+def handle_recommend(store: KioskStore) -> None:
+    recommend_ids = {4, 5, 10}
+    menu_items = store.list_menu()
+    
+    print("\n" + "✨" * 8 + " 카페 바리스타 추천 시그니처 메뉴 " + "✨" * 8)
+    print()
+    
+    for item in menu_items:
+        if item.id in recommend_ids:
+            if item.id == 4:
+                ment = "시원하고 깔끔한 맛! 매일 아침 직접 내린 시그니처 커피"
+            elif item.id == 5:
+                ment = "제주산 유기농 말차를 사용하여 진하고 부드러운 라떼"
+            elif item.id == 10:
+                ment = "입안에서 사르르 녹아내리는 꾸덕하고 진한 풍미의 케이크"
+            else:
+                ment = "강력 추천하는 인기 메뉴입니다."
+                
+            print(f"  📌 [{item.category.upper()}] {item.name}")
+            print(f"     가격: {format_money(item.price)}원 (메뉴 번호: {item.id}번)")
+            print(f"     💬 \"{ment}\"")
+            print()
+            
+    print("=" * 46)
+    print("(* 주문하려면 '주문 추가 <메뉴_id> <수량>'을 입력하세요!)\n")
 
 
 def handle_order(store: KioskStore, state: CLIState, args: list[str]) -> None:
@@ -211,6 +245,48 @@ def handle_pay(store: KioskStore, state: CLIState, args: list[str]) -> None:
     print(f"주문 #{order.id} 결제 완료 ({method}).")
 
 
+#실제 포맷팅된 영수증을 출력해주는 전담 기능 함수
+def handle_receipt(store: KioskStore, state: CLIState) -> None:
+    if state.current_order_id is None:
+        print("선택된 주문이 없습니다. 영수증을 출력할 주문을 먼저 선택하거나 생성하세요.")
+        return
+        
+    order = store.get_order(state.current_order_id)
+    if order is None:
+        print("주문을 찾을 수 없습니다.")
+        return
+        
+    if order.status is not OrderStatus.PAID:
+        print("⚠️ 아직 결제가 완료되지 않은 주문입니다. '결제' 완료 후 영수증 출력이 가능합니다.")
+        return
+
+    # 부가세(10%) 계산 및 공급가액 분리 처리
+    total_amount = order.total
+    vat_amount = int(total_amount * 0.1)
+    supply_amount = total_amount - vat_amount
+    pay_method = order.payment.method if order.payment else "카드/현금"
+
+    print("\n" + "=" * 16 + " 영 수 증 " + "=" * 16)
+    print(f" 주문번호 : #{order.id}")
+    print(f" 결제수단 : {pay_method}")
+    print("-" * 41)
+    print(" 상품명                     수량        금액")
+    print("-" * 41)
+    
+    for item in order.items:
+        options = f"[{', '.join(item.options)}]" if item.options else ""
+        full_name = f"{item.name}{options}"
+        print(f" {full_name:<24} x{item.quantity:<4} {format_money(item.line_total):>7}원")
+        
+    print("-" * 41)
+    print(f" 공급가액 : {format_money(supply_amount):>28}원")
+    print(f" 부 가 세 : {format_money(vat_amount):>28}원")
+    print("-" * 41)
+    print(f" 합계금액 : {format_money(total_amount):>28}원")
+    print("=" * 41)
+    print("        * 이용해 주셔서 감사합니다! * \n")
+
+
 def print_order(order) -> None:
     print(f"주문 #{order.id} ({format_status(order.status)})")
     if order.note:
@@ -254,10 +330,13 @@ def parse_status(raw: str) -> OrderStatus | None:
         print("잘못된 상태입니다. 진행중, 결제완료, 취소 중에서 선택하세요.")
     return status
 
+
 def format_status(status: OrderStatus) -> str:
     status_map = {
-        OrderStatus.OPEN: "진행중",
-        OrderStatus.PAID: "결제완료",
-        OrderStatus.CANCELED: "취소",
+        "open": "진행중",
+        "paid": "결제완료",
+        "canceled": "취소",
     }
-    return status_map.get(status, status.value)
+    if hasattr(status, "name"):
+        return status_map.get(status.name.lower(), str(status.value))
+    return status_map.get(str(status).lower(), str(status))
