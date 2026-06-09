@@ -29,12 +29,21 @@ class KioskStore:
     def with_default_menu(cls) -> KioskStore:
         return cls(menu_items=DEFAULT_MENU)
 
-    def list_menu(self, only_available: bool = True) -> list[MenuItem]:
+    def list_menu(self, only_available: bool = True, sort_by: str = "id") -> list[MenuItem]:
         items: Iterable[MenuItem] = self._menu.values()
         if only_available:
             items = [item for item in items if item.is_available]
-        return sorted(items, key=lambda item: item.id)
-
+        
+        # [신규 기능] 정렬 기준에 따른 출력 변경
+        if sort_by == "price_asc":  # 가격 낮은 순
+            return sorted(items, key=lambda item: item.price)
+        elif sort_by == "price_desc":  # 가격 높은 순 (필요시 사용)
+            return sorted(items, key=lambda item: item.price, reverse=True)
+        elif sort_by == "name":  # 알파벳(이름) 순
+            return sorted(items, key=lambda item: item.name)
+        else:  # 기본값 (ID 순)
+            return sorted(items, key=lambda item: item.id)
+            
     def get_menu_item(self, menu_item_id: int) -> MenuItem | None:
         return self._menu.get(menu_item_id)
 

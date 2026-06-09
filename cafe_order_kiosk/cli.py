@@ -38,7 +38,7 @@ def run_cli() -> int:
         elif command in {"도움말", "help"}:
             print_help()
         elif command in {"메뉴", "menu"}:
-            handle_menu(store)
+            handle_menu(store, args)
         elif command in {"주문", "order"}:
             handle_order(store, state, args)
         elif command in {"주문목록", "orders"}:
@@ -53,7 +53,7 @@ def run_cli() -> int:
 
 def print_help() -> None:
     print("명령어:")
-    print("\t메뉴")
+    print("\t메뉴 [가격순|이름순]")
     print("\t주문 생성 [메모]")
     print("\t주문 선택 <주문_id>")
     print("\t주문 추가 <메뉴_id> <수량> [옵션]")
@@ -66,9 +66,19 @@ def print_help() -> None:
     print("\t종료")
 
 
-def handle_menu(store: KioskStore) -> None:
+def handle_menu(store: KioskStore, args: list[str]) -> None:
+    # 사용자가 입력한 옵션 확인
+    sort_by = "id"
+    if args:
+        if args[0] == "가격순":
+            sort_by = "price_asc"
+        elif args[0] == "이름순":
+            sort_by = "name"
+        else:
+            print("잘못입력 된 정렬 기준입니다. 기본순으로 출력합니다.")
+
     print("메뉴:")
-    for item in store.list_menu():
+    for item in store.list_menu(sort_by=sort_by):
         description = f" - {item.description}" if item.description else ""
         print(
             f"\t{item.id}. {item.name} ({item.category}) - {format_money(item.price)}"
