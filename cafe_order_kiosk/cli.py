@@ -210,6 +210,21 @@ def handle_pay(store: KioskStore, state: CLIState, args: list[str]) -> None:
 
     print(f"주문 #{order.id} 결제 완료 ({method}).")
 
+    print(f"주문 #{order.id} 결제 완료 ({method}).")
+
+    try:
+        receipt = store.generate_receipt_text(order.id)
+        print("\n" + receipt + "\n")
+        
+        filename = f"receipt_{order.id}.txt"
+        with open(filename, "w", encoding="utf-8") as f:
+            f.write(receipt)
+        print(f"영수증이 파일로 저장되었습니다: {filename}")
+    except ValueError as e:
+        print(str(e))
+    except IOError:
+        print("영수증 파일 저장 중 오류가 발생했습니다.")
+
 
 def print_order(order) -> None:
     print(f"주문 #{order.id} ({format_status(order.status)})")
