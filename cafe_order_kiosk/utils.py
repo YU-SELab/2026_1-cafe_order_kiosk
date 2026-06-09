@@ -42,8 +42,7 @@ def format_receipt(order: Order) -> str:
         name_str = item.name + options
         if len(name_str) > 16:
             name_str = name_str[:15] + "…"
-        lines.append
-        (f"{name_str:<16}{item.quantity:>4}{format_money(item.line_total):>12}")
+        lines.append(f"{name_str:<16}{item.quantity:>4}{format_money(item.line_total):>12}")
 
     lines.append(SEP)
     lines.append(f"{'합계':<16}{format_money(order.total):>16}")
