@@ -5,12 +5,13 @@ from dataclasses import dataclass
 
 from cafe_order_kiosk.models import OrderStatus
 from cafe_order_kiosk.kiosk_store import KioskStore
-from cafe_order_kiosk.utils import format_money
+from cafe_order_kiosk.utils import USD_KRW_RATE, format_money, format_usd, won_to_usd
 
 
 @dataclass
 class CLIState:
     current_order_id: int | None = None
+    currency: str = "KRW"
 
 
 def run_cli() -> int:
@@ -38,13 +39,20 @@ def run_cli() -> int:
         elif command in {"도움말", "help"}:
             print_help()
         elif command in {"메뉴", "menu"}:
-            handle_menu(store)
+            handle_menu(store, state)
         elif command in {"주문", "order"}:
             handle_order(store, state, args)
         elif command in {"주문목록", "orders"}:
-            handle_orders(store, args)
+            handle_orders(store, state, args)
         elif command in {"결제", "pay"}:
             handle_pay(store, state, args)
+        elif command in {"달러", "usd"} and tuple(args) in {("계산",), ("calc",)}:
+            state.currency = "USD"
+            rate = format_money(int(USD_KRW_RATE))
+            print(f"달러 계산으로 변경했습니다. 1달러 = {rate}원")
+        elif command in {"원화", "krw"} and tuple(args) in {("계산",), ("calc",)}:
+            state.currency = "KRW"
+            print("원화 계산으로 변경했습니다.")
         else:
             print("알 수 없는 명령입니다. '도움말'을 입력하세요.")
     print("종료합니다.")
@@ -62,16 +70,19 @@ def print_help() -> None:
     print("\t주문 취소")
     print("\t주문목록 목록 [진행중|결제완료|취소]")
     print("\t결제 <방법> [금액]")
+    print("\t달러 계산")
+    print("\t원화 계산")
     print("\t도움말")
     print("\t종료")
 
 
-def handle_menu(store: KioskStore) -> None:
+def handle_menu(store: KioskStore, state: CLIState) -> None:
     print("메뉴:")
     for item in store.list_menu():
         description = f" - {item.description}" if item.description else ""
+        price = display_money(item.price, state)
         print(
-            f"\t{item.id}. {item.name} ({item.category}) - {format_money(item.price)}"
+            f"\t{item.id}. {item.name} ({item.category}) - {price}"
             f"{description}"
         )
 
@@ -143,7 +154,7 @@ def handle_order(store: KioskStore, state: CLIState, args: list[str]) -> None:
         if order is None:
             print("주문을 찾을 수 없습니다.")
             return
-        print_order(order)
+        print_order(order, state)
     elif action in {"취소", "cancel"}:
         if state.current_order_id is None:
             print("선택된 주문이 없습니다. 먼저 '주문 생성'을 사용하세요.")
@@ -158,7 +169,7 @@ def handle_order(store: KioskStore, state: CLIState, args: list[str]) -> None:
         print("알 수 없는 주문 명령어입니다.")
 
 
-def handle_orders(store: KioskStore, args: list[str]) -> None:
+def handle_orders(store: KioskStore, state: CLIState, args: list[str]) -> None:
     if not args or args[0] not in {"list", "목록"}:
         print("사용법: 주문목록 목록 [진행중|결제완료|취소]")
         return
@@ -176,7 +187,7 @@ def handle_orders(store: KioskStore, args: list[str]) -> None:
 
     for order in orders:
         print(
-            f"  #{order.id} {format_status(order.status)} - {format_money(order.total)}"
+            f"  #{order.id} {format_status(order.status)} - {display_money(order.total, state)}"
         )
 
 
@@ -211,7 +222,7 @@ def handle_pay(store: KioskStore, state: CLIState, args: list[str]) -> None:
     print(f"주문 #{order.id} 결제 완료 ({method}).")
 
 
-def print_order(order) -> None:
+def print_order(order, state: CLIState) -> None:
     print(f"주문 #{order.id} ({format_status(order.status)})")
     if order.note:
         print(f"메모: {order.note}")
@@ -223,9 +234,15 @@ def print_order(order) -> None:
         options = f" [{', '.join(item.options)}]" if item.options else ""
         print(
             f"  {idx}. {item.name}{options} x{item.quantity}"
-            f" - {format_money(item.line_total)}"
+            f" - {display_money(item.line_total, state)}"
         )
-    print(f"합계: {format_money(order.total)}")
+    print(f"합계: {display_money(order.total, state)}")
+
+
+def display_money(amount: int, state: CLIState) -> str:
+    if state.currency == "USD":
+        return format_usd(won_to_usd(amount))
+    return f"{format_money(amount)}원"
 
 
 def parse_int_arg(args: list[str], name: str) -> int | None:
