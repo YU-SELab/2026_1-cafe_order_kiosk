@@ -11,6 +11,7 @@ from cafe_order_kiosk.utils import format_money
 @dataclass
 class CLIState:
     current_order_id: int | None = None
+    points: int = 0
 
 
 def run_cli() -> int:
@@ -45,6 +46,8 @@ def run_cli() -> int:
             handle_orders(store, args)
         elif command in {"결제", "pay"}:
             handle_pay(store, state, args)
+        elif command == "포인트":
+            handle_point(state, args)
         else:
             print("알 수 없는 명령입니다. '도움말'을 입력하세요.")
     print("종료합니다.")
@@ -62,6 +65,7 @@ def print_help() -> None:
     print("\t주문 취소")
     print("\t주문목록 목록 [진행중|결제완료|취소]")
     print("\t결제 <방법> [금액]")
+    print("\t포인트 조회")
     print("\t도움말")
     print("\t종료")
 
@@ -209,6 +213,19 @@ def handle_pay(store: KioskStore, state: CLIState, args: list[str]) -> None:
         return
 
     print(f"주문 #{order.id} 결제 완료 ({method}).")
+
+    earned = order.total // 10
+    state.points += earned
+
+    print(f"{earned}포인트 적립")
+    print(f"현재 포인트: {state.points}점")
+
+def handle_point(state: CLIState, args: list[str]) -> None:
+    if not args or args[0] != "조회":
+        print("사용법: 포인트 조회")
+        return
+
+    print(f"현재 포인트: {state.points}점")
 
 
 def print_order(order) -> None:
