@@ -94,6 +94,25 @@ class KioskStore:
         order.items.pop(line_index - 1)
         return order
 
+    def decrease_item(self, order_id: int, line_index: int) -> Order:
+        """주문 라인의 수량을 1 줄이고, 0이 되면 해당 라인을 제거한다.
+
+        order.items는 OrderItem 리스트이며, line_index는 1부터 시작한다.
+        주문이 OPEN 상태가 아니거나 라인 번호가 잘못되면 ValueError를 발생시킨다.
+        """
+        order = self._require_order(order_id)
+        if order.status is not OrderStatus.OPEN:
+            raise ValueError("Order is not open")
+        # line_index는 1-based이므로 범위 검증
+        if line_index < 1 or line_index > len(order.items):
+            raise ValueError("Line item not found")
+
+        item = order.items[line_index - 1]
+        item.quantity -= 1            # 수량 1 감소(상태 변경)
+        if item.quantity <= 0:        # 0 이하가 되면 라인 자체를 제거
+            order.items.pop(line_index - 1)
+        return order
+
     def cancel_order(self, order_id: int) -> Order:
         order = self._require_order(order_id)
         if order.status is OrderStatus.CANCELED:
