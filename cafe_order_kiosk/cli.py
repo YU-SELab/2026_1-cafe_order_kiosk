@@ -45,6 +45,12 @@ def run_cli() -> int:
             handle_orders(store, args)
         elif command in {"결제", "pay"}:
             handle_pay(store, state, args)
+        elif command == "회원등록":
+            handle_register_member(store, args)
+        elif command == "회원등록확인":
+            handle_check_member(store, args)
+        elif command == "회원탈퇴":
+            handle_remove_member(store, args)
         else:
             print("알 수 없는 명령입니다. '도움말'을 입력하세요.")
     print("종료합니다.")
@@ -55,13 +61,16 @@ def print_help() -> None:
     print("명령어:")
     print("\t메뉴")
     print("\t주문 생성 [메모]")
-    print("\t주문 선택 <주문_id>")
-    print("\t주문 추가 <메뉴_id> <수량> [옵션]")
+    print("\t주문 선택 <주문번호>")
+    print("\t주문 추가 <메뉴번호> <수량> [옵션]")
     print("\t주문 삭제 <라인번호>")
     print("\t주문 조회")
     print("\t주문 취소")
     print("\t주문목록 목록 [진행중|결제완료|취소]")
     print("\t결제 <방법> [금액]")
+    print("\t회원등록 <이름> <비밀번호>")
+    print("\t회원등록확인 <이름>")
+    print("\t회원탈퇴 <이름> <비밀번호>")
     print("\t도움말")
     print("\t종료")
 
@@ -179,7 +188,6 @@ def handle_orders(store: KioskStore, args: list[str]) -> None:
             f"  #{order.id} {format_status(order.status)} - {format_money(order.total)}"
         )
 
-
 def handle_pay(store: KioskStore, state: CLIState, args: list[str]) -> None:
     if state.current_order_id is None:
         print("선택된 주문이 없습니다. 먼저 '주문 생성'을 사용하세요.")
@@ -199,16 +207,90 @@ def handle_pay(store: KioskStore, state: CLIState, args: list[str]) -> None:
     if order is None:
         print("주문을 찾을 수 없습니다.")
         return
+    # 결제 시 회원여부 확인
+    is_member = False
+    while True:
+        member_yn = input("회원이십니까? (y/n): ").strip().lower()
+        if member_yn in {"y", "yes", "네", "예"}:
+            name_attempt = 3
+            member = None
+            while name_attempt > 0:
+                m_name = input(f"회원 이름(입력 횟수: {name_attempt}/3): ").strip()
+                member = store.check_member(m_name)
+                if member:
+                    break
+                else:
+                    name_attempt -= 1
+                    if name_attempt > 0:
+                        print("존재하지 않는 회원 이름입니다.")
+                    else:
+                        print("인증 실패! 결제를 진행합니다.")
+            if member:
+                pw_attempt = 3
+                while pw_attempt > 0:
+                    m_pw = input(f"비밀번호(입력 횟수: {pw_attempt}/3): ").strip()
+                    if member.password == m_pw:
+                        is_member = True
+                        print(f"인증 성공!\n환영합니다! {m_name} 회원님, 할인이 적용됩니다.")
+                        break
+                    else:
+                        pw_attempt -= 1
+                        if pw_attempt > 0:
+                            print("비밀번호가 일치하지 않습니다.")
+                        else:
+                            print("인증 실패! 결제를 진행합니다.")
+            break
+        elif member_yn in {"n", "no", "아니오", "아니요"}:
+            break
+        else:
+            print("y 또는 n으로 입력해주세요.")
+    
     if amount is None:
-        amount = order.total
+        amount = store.calculate_discounted_total(order) if is_member else order.total
 
     try:
-        store.pay_order(order.id, method, amount)
+        store.pay_order(order.id, method, amount, is_member=is_member)
     except ValueError as exc:
         print(str(exc))
         return
 
-    print(f"주문 #{order.id} 결제 완료 ({method}).")
+    print(f"주문 #{order.id} 결제 완료 ({method}). 결제금액: {format_money(amount)}원")
+
+#회원 등록
+def handle_register_member(store: KioskStore, args: list[str]) -> None:
+    if len(args) < 2:
+        print("사용법: 회원등록 <이름> <비밀번호>")
+        return
+    name, password = args[0], args[1]
+    try:
+        store.register_member(name, password)
+        print(f"회원 '{name}'님이 등록되었습니다.")
+    except ValueError as exc:
+        print(str(exc))
+
+# 회원등록 확인
+def handle_check_member(store: KioskStore, args: list[str]) -> None:
+    if len(args) < 1:
+        print("사용법: 회원등록확인 <이름>")
+        return
+    name = args[0]
+    member = store.check_member(name)
+    if member:
+        print("등록된 회원 이름입니다.")
+    else:
+        print("존재하지 않는 회원 이름입니다.")
+
+# 회원 탈퇴
+def handle_remove_member(store: KioskStore, args: list[str]) -> None:
+    if len(args) < 2:
+        print("사용법: 회원탈퇴 <이름> <비밀번호>")
+        return
+    name, password = args[0], args[1]
+    try:
+        store.remove_member(name, password)
+        print(f"회원 '{name}'님의 등록이 삭제되었습니다.")
+    except ValueError as exc:
+        print(str(exc))
 
 
 def print_order(order) -> None:
