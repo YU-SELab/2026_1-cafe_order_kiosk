@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 import shlex
 from dataclasses import dataclass
 
@@ -43,6 +44,8 @@ def run_cli() -> int:
             handle_order(store, state, args)
         elif command in {"주문목록", "orders"}:
             handle_orders(store, args)
+        elif command in {"픽업주문", "pickups"}:
+            handle_pickups(store)
         elif command in {"결제", "pay"}:
             handle_pay(store, state, args)
         else:
@@ -54,13 +57,14 @@ def run_cli() -> int:
 def print_help() -> None:
     print("명령어:")
     print("\t메뉴")
-    print("\t주문 생성 [메모]")
+    print("\t주문 생성 [--픽업 HH:MM] [메모]")
     print("\t주문 선택 <주문_id>")
     print("\t주문 추가 <메뉴_id> <수량> [옵션]")
     print("\t주문 삭제 <라인번호>")
     print("\t주문 조회")
     print("\t주문 취소")
     print("\t주문목록 목록 [진행중|결제완료|취소]")
+    print("\t픽업주문 목록")
     print("\t결제 <방법> [금액]")
     print("\t도움말")
     print("\t종료")
@@ -84,10 +88,15 @@ def handle_order(store: KioskStore, state: CLIState, args: list[str]) -> None:
     action, tail = args[0], args[1:]
 
     if action in {"생성", "new"}:
-        note = " ".join(tail).strip() if tail else None
-        order = store.create_order(note=note)
+        pickup_time, note = parse_pickup_arg(tail)
+        if pickup_time is False:
+            return
+        order = store.create_order(note=note, pickup_time=pickup_time)
         state.current_order_id = order.id
-        print(f"주문 #{order.id}가 생성되었습니다.")
+        if pickup_time:
+            print(f"주문 #{order.id}가 생성되었습니다. (픽업 예정: {pickup_time})")
+        else:
+            print(f"주문 #{order.id}가 생성되었습니다.")
     elif action in {"선택", "select"}:
         order_id = parse_int_arg(tail, "order_id")
         if order_id is None:
@@ -211,8 +220,23 @@ def handle_pay(store: KioskStore, state: CLIState, args: list[str]) -> None:
     print(f"주문 #{order.id} 결제 완료 ({method}).")
 
 
+def handle_pickups(store: KioskStore) -> None:
+    orders = store.list_pickup_orders()
+    if not orders:
+        print("예약된 픽업 주문이 없습니다.")
+        return
+    print("픽업 예약 주문 목록:")
+    for order in orders:
+        print(
+            f"  #{order.id} [{order.pickup_time}] {format_status(order.status)}"
+            f" - {format_money(order.total)}"
+        )
+
+
 def print_order(order) -> None:
     print(f"주문 #{order.id} ({format_status(order.status)})")
+    if order.pickup_time:
+        print(f"픽업 예정: {order.pickup_time}")
     if order.note:
         print(f"메모: {order.note}")
     if not order.items:
@@ -237,6 +261,24 @@ def parse_int_arg(args: list[str], name: str) -> int | None:
     except ValueError:
         print(f"잘못된 값: {name}")
         return None
+
+
+def parse_pickup_arg(tail: list[str]) -> tuple[str | None, str | None] | tuple[bool, None]:
+    pickup_time = None
+    remaining = list(tail)
+    if "--픽업" in remaining:
+        idx = remaining.index("--픽업")
+        if idx + 1 >= len(remaining):
+            print("사용법: 주문 생성 --픽업 HH:MM")
+            return False, None
+        time_str = remaining[idx + 1]
+        if not re.fullmatch(r"\d{2}:\d{2}", time_str):
+            print("픽업 시간 형식이 올바르지 않습니다. 예: 14:30")
+            return False, None
+        pickup_time = time_str
+        remaining = remaining[:idx] + remaining[idx + 2:]
+    note = " ".join(remaining).strip() or None
+    return pickup_time, note
 
 
 def parse_status(raw: str) -> OrderStatus | None:
