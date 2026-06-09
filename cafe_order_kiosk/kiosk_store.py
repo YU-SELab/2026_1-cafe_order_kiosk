@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from dataclasses import replace
+
 from collections.abc import Iterable
 
 from cafe_order_kiosk.models import MenuItem, Order, OrderItem, OrderStatus, Payment
@@ -38,6 +40,20 @@ class KioskStore:
     def get_menu_item(self, menu_item_id: int) -> MenuItem | None:
         return self._menu.get(menu_item_id)
 
+    def toggle_sold_out(self, menu_item_id: int) -> MenuItem:
+        """메뉴의 품절(is_available) 상태를 반전시킵니다."""
+        item = self._menu.get(menu_item_id)
+        if item is None:
+            raise ValueError("해당 메뉴를 찾을 수 없습니다.")
+            
+        #원본 메뉴는 건드리지 않고, 새로운 메뉴 객체를 만들어내게 한다.
+        new_item = replace(item, is_available=not item.is_available)
+            
+        # 저장소의 데이터를 새로운 객체로 교체한다.
+        self._menu[menu_item_id] = new_item 
+            
+        return new_item
+
     def create_order(self, note: str | None = None) -> Order:
         order_id = self._next_order_id
         self._next_order_id += 1
@@ -72,7 +88,7 @@ class KioskStore:
         if menu_item is None:
             raise ValueError("Menu item not found")
         if not menu_item.is_available:
-            raise ValueError("Menu item is not available")
+            raise ValueError("해당 메뉴는 현재 품절되어 주문할 수 없습니다.")
 
         order_item = OrderItem(
             menu_item_id=menu_item.id,

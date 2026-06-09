@@ -11,7 +11,10 @@ from cafe_order_kiosk.utils import format_money
 @dataclass
 class CLIState:
     current_order_id: int | None = None
-
+    #관리자 로그인 여부 확인용
+    is_admin: bool = False
+    #관리자 초기 비밀번호
+    admin_password: str = "0000"
 
 def run_cli() -> int:
     store = KioskStore.with_default_menu()
@@ -45,6 +48,45 @@ def run_cli() -> int:
             handle_orders(store, args)
         elif command in {"결제", "pay"}:
             handle_pay(store, state, args)
+
+        # 관리자 모드 및 품절처리 명령어 추가
+        elif command in {"관리자", "admin"}:
+            if args and args[0] == state.admin_password:  # 비밀번호 설정
+                state.is_admin = not state.is_admin
+                status = "활성화" if state.is_admin else "비활성화"
+                print(f"관리자 모드가 {status} 되었습니다.")
+            else:
+                print("사용법: 관리자 <비밀번호> (비밀번호가 틀렸습니다.)")
+                
+        # 새로운 비밀번호로 변경하는 명령어
+        elif command == "비밀번호변경":
+            if not state.is_admin:
+                print("관리자 권한이 필요합니다. 먼저 관리자 모드를 활성화하세요.")
+                continue
+            if not args:
+                print("사용법: 비밀번호변경 <새비밀번호>")
+                continue
+            
+            state.admin_password = args[0]
+            print(f"관리자 비밀번호가 [{state.admin_password}]로 변경되었습니다.")
+
+        elif command == "품절처리":
+            if not state.is_admin:
+                print("관리자 권한이 필요합니다. '관리자 <비밀번호>'를 먼저 입력하세요.")
+                continue
+            
+            menu_id = parse_int_arg(args, "menu_id")
+            if menu_id is None:
+                continue
+            
+            try:
+                item = store.toggle_sold_out(menu_id)
+                status = "판매중" if item.is_available else "품절"
+                print(f"[{item.name}] 메뉴가 {status} 처리되었습니다.")
+            except ValueError as exc:
+                print(str(exc))
+
+
         else:
             print("알 수 없는 명령입니다. '도움말'을 입력하세요.")
     print("종료합니다.")
@@ -52,7 +94,11 @@ def run_cli() -> int:
 
 
 def print_help() -> None:
-    print("명령어:")
+    print("====================================")
+    print("         명령어 목록 안내")
+    print("====================================")
+    
+    print("\n[일반 고객용]")
     print("\t메뉴")
     print("\t주문 생성 [메모]")
     print("\t주문 선택 <주문_id>")
@@ -65,13 +111,23 @@ def print_help() -> None:
     print("\t도움말")
     print("\t종료")
 
+    #새로만든 명령어를 목록에 추가
+    print("\n[관리자 전용]")
+    print("\t관리자 <비밀번호>       # 관리자 모드 켜기/끄기")
+    print("\t비밀번호변경 <새비밀번호>")
+    print("\t품절처리 <메뉴_id>      # 품절 상태 활성화/비활성화")
+    print("====================================\n")
+
 
 def handle_menu(store: KioskStore) -> None:
     print("메뉴:")
-    for item in store.list_menu():
+    #품절된 메뉴도 목록에 가져오게 한다.
+    for item in store.list_menu(only_available=False):
         description = f" - {item.description}" if item.description else ""
+        # is_available이 False면 [품절] 태그를 붙인다.
+        sold_out_tag = "" if item.is_available else " [품절]"
         print(
-            f"\t{item.id}. {item.name} ({item.category}) - {format_money(item.price)}"
+            f"\t{item.id}. {item.name}{sold_out_tag} ({item.category}) - {format_money(item.price)}"
             f"{description}"
         )
 
