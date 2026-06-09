@@ -7,6 +7,7 @@ from cafe_order_kiosk.models import OrderStatus
 from cafe_order_kiosk.kiosk_store import KioskStore
 from cafe_order_kiosk.utils import format_money
 
+import os
 
 @dataclass
 class CLIState:
@@ -45,6 +46,8 @@ def run_cli() -> int:
             handle_orders(store, args)
         elif command in {"결제", "pay"}:
             handle_pay(store, state, args)
+        elif command in {"영수증", "receipt"}:
+            handle_receipt(store, args)
         else:
             print("알 수 없는 명령입니다. '도움말'을 입력하세요.")
     print("종료합니다.")
@@ -62,6 +65,7 @@ def print_help() -> None:
     print("\t주문 취소")
     print("\t주문목록 목록 [진행중|결제완료|취소]")
     print("\t결제 <방법> [금액]")
+    print("\t영수증 출력 <주문_id>")
     print("\t도움말")
     print("\t종료")
 
@@ -210,22 +214,57 @@ def handle_pay(store: KioskStore, state: CLIState, args: list[str]) -> None:
 
     print(f"주문 #{order.id} 결제 완료 ({method}).")
 
+def handle_receipt(store: KioskStore, args: list[str]):
+    if len(args) < 2 or args[0] not in {"print", "출력"}:
+        print("사용법: 영수증 출력 <주문_id>")
+        return
 
-def print_order(order) -> None:
-    print(f"주문 #{order.id} ({format_status(order.status)})")
+    tail = args[1:]
+
+    order_id = parse_int_arg(tail, "order_id")
+    if order_id is None:
+        return
+    order = store.get_order(order_id)
+    if order is None:
+        print("주문을 찾을 수 없습니다.")
+        return
+
+    file_path = f"./receipt_{order_id}.txt"
+
+    with open(file_path, 'w', encoding="utf-8") as f:
+        print_order(order, f)
+        print(f"주문 시작 시간: {order.created_at}", file=f)
+
+        if order.paid_at:
+            print(f"결제 시간: {order.paid_at}", file=f)
+
+        if order.payment:
+            print(f"결제 방식: {order.payment.method}, 금액: {order.payment.amount} ({order.payment.paid_at})", file=f)
+
+        if order.canceled_at:
+            print(f"취소 시간: {order.canceled_at}", file=f)
+
+    try:
+        os.startfile(os.path.abspath(file_path))
+    except Exception as e:
+        print(f"오류! 파일을 열 수 없습니다. {e}")
+
+def print_order(order, file=None) -> None:
+    print(f"주문 #{order.id} ({format_status(order.status)})", file=file)
     if order.note:
-        print(f"메모: {order.note}")
+        print(f"메모: {order.note}", file=file)
     if not order.items:
-        print("  (비어 있음)")
+        print("  (비어 있음)", file=file)
         return
 
     for idx, item in enumerate(order.items, start=1):
         options = f" [{', '.join(item.options)}]" if item.options else ""
         print(
             f"  {idx}. {item.name}{options} x{item.quantity}"
-            f" - {format_money(item.line_total)}"
+            f" - {format_money(item.line_total)}",
+            file=file
         )
-    print(f"합계: {format_money(order.total)}")
+    print(f"합계: {format_money(order.total)}", file=file)
 
 
 def parse_int_arg(args: list[str], name: str) -> int | None:
