@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
-from cafe_order_kiosk.models import MenuItem, Order, OrderItem, OrderStatus, Payment
+from cafe_order_kiosk.models import MenuItem, Order, OrderItem, OrderStatus, Payment, OptionItem
 from cafe_order_kiosk.utils import utc_now
 
 DEFAULT_MENU: tuple[MenuItem, ...] = (
@@ -18,16 +18,30 @@ DEFAULT_MENU: tuple[MenuItem, ...] = (
     MenuItem(id=10, name="Cheesecake", price=5200, category="dessert"),
 )
 
+DEFAULT_OPTIONS: tuple[OptionItem, ...] = (
+    OptionItem(id=1, name="Extra Shot", price=500),
+    OptionItem(id=2, name="Size Up", price=1000),
+    OptionItem(id=3, name="Hazelnut Syrup", price=500),
+    OptionItem(id=4, name="Vanilla Syrup", price=500),
+    OptionItem(id=5, name="Decaf", price=300),
+    OptionItem(id=6, name="Extra Ice", price=0),
+    OptionItem(id=7, name="Light", price=0),
+)
 
 class KioskStore:
-    def __init__(self, menu_items: Iterable[MenuItem] | None = None) -> None:
+    def __init__(self, menu_items: Iterable[MenuItem] | None = None,
+                 option_items: Iterable[OptionItem] | None = None) -> None:
         self._menu: dict[int, MenuItem] = {item.id: item for item in (menu_items or [])}
+        self._options: dict[int, OptionItem] = {item.id: item for item in (option_items or [])}
         self._orders: dict[int, Order] = {}
         self._next_order_id = 1
 
     @classmethod
     def with_default_menu(cls) -> KioskStore:
-        return cls(menu_items=DEFAULT_MENU)
+        return cls(menu_items=DEFAULT_MENU, option_items=DEFAULT_OPTIONS)
+
+    def list_options(self) -> list[OptionItem]:
+        return sorted(self._options.values(), key=lambda item: item.id)
 
     def list_menu(self, only_available: bool = True) -> list[MenuItem]:
         items: Iterable[MenuItem] = self._menu.values()
@@ -56,13 +70,14 @@ class KioskStore:
         return self._orders.get(order_id)
 
     def add_item(
-        self,
-        order_id: int,
-        menu_item_id: int,
-        quantity: int,
-        options: list[str] | None = None,
+            self,
+            order_id: int,
+            menu_item_id: int,
+            quantity: int,
+            option_names: list[str] | None = None,  # 인자 이름 명확하게 변경
     ) -> Order:
         order = self._require_order(order_id)
+
         if order.status is not OrderStatus.OPEN:
             raise ValueError("Order is not open")
         if quantity < 1:
@@ -74,12 +89,24 @@ class KioskStore:
         if not menu_item.is_available:
             raise ValueError("Menu item is not available")
 
+        valid_option_names = option_names or []
+        if valid_option_names and menu_item.category != "coffee":
+            raise ValueError(f"해당 옵션은 커피(coffee) 메뉴에만 추가할 수 있습니다. (선택한 메뉴: {menu_item.name}, 카테고리: {menu_item.category})")
+
+        selected_options = []
+        option_name_map = {opt.name: opt for opt in self._options.values()}
+
+        for opt_name in valid_option_names:
+            if opt_name not in option_name_map:
+                raise ValueError(f"지원하지 않는 옵션입니다: '{opt_name}'")
+            selected_options.append(option_name_map[opt_name])
+
         order_item = OrderItem(
             menu_item_id=menu_item.id,
             name=menu_item.name,
             unit_price=menu_item.price,
             quantity=quantity,
-            options=options or [],
+            options=selected_options,
         )
         order.items.append(order_item)
         return order
