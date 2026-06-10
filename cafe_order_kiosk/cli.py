@@ -10,10 +10,12 @@ from cafe_order_kiosk.utils import format_money
 
 @dataclass
 class CLIState:
+    """CLI 세션 동안 유지되는 상태. 현재 선택된 주문 ID를 저장한다."""
     current_order_id: int | None = None
 
 
 def run_cli() -> int:
+    """키오스크 CLI의 메인 루프. 사용자 입력을 받아 명령어를 처리한다."""
     store = KioskStore.with_default_menu()
     state = CLIState()
 
@@ -24,12 +26,14 @@ def run_cli() -> int:
         try:
             raw = input("kiosk> ").strip()
         except (EOFError, KeyboardInterrupt):
+            # Ctrl+C 또는 EOF 입력 시 정상 종료
             print()
             break
 
         if not raw:
             continue
 
+        # 따옴표로 묶인 인자도 올바르게 분리하기 위해 shlex 사용
         tokens = shlex.split(raw)
         command, args = tokens[0], tokens[1:]
 
@@ -52,12 +56,14 @@ def run_cli() -> int:
 
 
 def print_help() -> None:
+    """사용 가능한 명령어 목록을 출력한다."""
     print("명령어:")
     print("\t메뉴")
     print("\t주문 생성 [메모]")
     print("\t주문 선택 <주문_id>")
     print("\t주문 추가 <메뉴_id> <수량> [옵션]")
     print("\t주문 삭제 <라인번호>")
+    print("\t주문 초기화")
     print("\t주문 조회")
     print("\t주문 취소")
     print("\t주문목록 목록 [진행중|결제완료|취소]")
@@ -67,6 +73,7 @@ def print_help() -> None:
 
 
 def handle_menu(store: KioskStore) -> None:
+    """판매 중인 메뉴 목록을 출력한다."""
     print("메뉴:")
     for item in store.list_menu():
         description = f" - {item.description}" if item.description else ""
@@ -77,8 +84,9 @@ def handle_menu(store: KioskStore) -> None:
 
 
 def handle_order(store: KioskStore, state: CLIState, args: list[str]) -> None:
+    """주문 관련 하위 명령어(생성, 선택, 추가, 삭제, 초기화, 조회, 취소)를 처리한다."""
     if not args:
-        print("주문 명령어: 생성, 선택, 추가, 삭제, 조회, 취소")
+        print("주문 명령어: 생성, 선택, 추가, 삭제, 초기화, 조회, 취소")
         return
 
     action, tail = args[0], args[1:]
@@ -86,8 +94,10 @@ def handle_order(store: KioskStore, state: CLIState, args: list[str]) -> None:
     if action in {"생성", "new"}:
         note = " ".join(tail).strip() if tail else None
         order = store.create_order(note=note)
+        # 생성과 동시에 현재 주문으로 자동 선택
         state.current_order_id = order.id
         print(f"주문 #{order.id}가 생성되었습니다.")
+
     elif action in {"선택", "select"}:
         order_id = parse_int_arg(tail, "order_id")
         if order_id is None:
@@ -98,6 +108,7 @@ def handle_order(store: KioskStore, state: CLIState, args: list[str]) -> None:
             return
         state.current_order_id = order.id
         print(f"주문 #{order.id}를 선택했습니다.")
+
     elif action in {"추가", "add"}:
         if state.current_order_id is None:
             print("선택된 주문이 없습니다. 먼저 '주문 생성'을 사용하세요.")
@@ -110,6 +121,7 @@ def handle_order(store: KioskStore, state: CLIState, args: list[str]) -> None:
         if menu_id is None or quantity is None:
             return
 
+        # 옵션은 쉼표로 구분된 문자열로 입력받아 리스트로 변환
         options_text = " ".join(tail[2:]).strip()
         options = (
             [option.strip() for option in options_text.split(",") if option.strip()]
@@ -122,6 +134,7 @@ def handle_order(store: KioskStore, state: CLIState, args: list[str]) -> None:
             print(str(exc))
             return
         print("항목이 추가되었습니다.")
+
     elif action in {"삭제", "remove"}:
         if state.current_order_id is None:
             print("선택된 주문이 없습니다. 먼저 '주문 생성'을 사용하세요.")
@@ -135,6 +148,18 @@ def handle_order(store: KioskStore, state: CLIState, args: list[str]) -> None:
             print(str(exc))
             return
         print("항목이 삭제되었습니다.")
+
+    elif action in {"초기화", "clear"}:
+        if state.current_order_id is None:
+            print("선택된 주문이 없습니다. 먼저 '주문 생성'을 사용하세요.")
+            return
+        try:
+            order = store.clear_items(state.current_order_id)
+        except ValueError as exc:
+            print(str(exc))
+            return
+        print(f"주문 #{order.id}의 모든 항목이 초기화되었습니다.")
+
     elif action in {"조회", "show"}:
         if state.current_order_id is None:
             print("선택된 주문이 없습니다. 먼저 '주문 생성'을 사용하세요.")
@@ -144,6 +169,7 @@ def handle_order(store: KioskStore, state: CLIState, args: list[str]) -> None:
             print("주문을 찾을 수 없습니다.")
             return
         print_order(order)
+
     elif action in {"취소", "cancel"}:
         if state.current_order_id is None:
             print("선택된 주문이 없습니다. 먼저 '주문 생성'을 사용하세요.")
@@ -154,11 +180,13 @@ def handle_order(store: KioskStore, state: CLIState, args: list[str]) -> None:
             print(str(exc))
             return
         print(f"주문 #{order.id}가 취소되었습니다.")
+
     else:
         print("알 수 없는 주문 명령어입니다.")
 
 
 def handle_orders(store: KioskStore, args: list[str]) -> None:
+    """전체 주문 목록을 출력한다. 상태 필터를 지정할 수 있다."""
     if not args or args[0] not in {"list", "목록"}:
         print("사용법: 주문목록 목록 [진행중|결제완료|취소]")
         return
@@ -181,6 +209,7 @@ def handle_orders(store: KioskStore, args: list[str]) -> None:
 
 
 def handle_pay(store: KioskStore, state: CLIState, args: list[str]) -> None:
+    """현재 선택된 주문을 결제 처리한다. 금액을 생략하면 합계 금액으로 자동 설정된다."""
     if state.current_order_id is None:
         print("선택된 주문이 없습니다. 먼저 '주문 생성'을 사용하세요.")
         return
@@ -199,6 +228,7 @@ def handle_pay(store: KioskStore, state: CLIState, args: list[str]) -> None:
     if order is None:
         print("주문을 찾을 수 없습니다.")
         return
+    # 금액 미입력 시 주문 합계를 결제 금액으로 사용
     if amount is None:
         amount = order.total
 
@@ -212,6 +242,7 @@ def handle_pay(store: KioskStore, state: CLIState, args: list[str]) -> None:
 
 
 def print_order(order) -> None:
+    """주문의 상세 내역(항목, 옵션, 수량, 금액, 합계)을 출력한다."""
     print(f"주문 #{order.id} ({format_status(order.status)})")
     if order.note:
         print(f"메모: {order.note}")
@@ -229,6 +260,7 @@ def print_order(order) -> None:
 
 
 def parse_int_arg(args: list[str], name: str) -> int | None:
+    """args 첫 번째 요소를 정수로 변환해 반환한다. 실패 시 에러 메시지를 출력하고 None을 반환한다."""
     if not args:
         print(f"필수 값이 없습니다: {name}")
         return None
@@ -240,6 +272,7 @@ def parse_int_arg(args: list[str], name: str) -> int | None:
 
 
 def parse_status(raw: str) -> OrderStatus | None:
+    """문자열을 OrderStatus로 변환한다. 한국어/영어 입력을 모두 지원한다."""
     normalized = raw.lower()
     status_map = {
         "open": OrderStatus.OPEN,
@@ -254,7 +287,9 @@ def parse_status(raw: str) -> OrderStatus | None:
         print("잘못된 상태입니다. 진행중, 결제완료, 취소 중에서 선택하세요.")
     return status
 
+
 def format_status(status: OrderStatus) -> str:
+    """OrderStatus enum 값을 한국어 문자열로 변환한다."""
     status_map = {
         OrderStatus.OPEN: "진행중",
         OrderStatus.PAID: "결제완료",
