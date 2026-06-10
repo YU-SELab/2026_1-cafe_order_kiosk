@@ -64,6 +64,7 @@ def print_help() -> None:
     print("\t결제 <방법> [금액]")
     print("\t도움말")
     print("\t종료")
+    print("\t주문 기록")
 
 
 def handle_menu(store: KioskStore) -> None:
@@ -154,6 +155,20 @@ def handle_order(store: KioskStore, state: CLIState, args: list[str]) -> None:
             print(str(exc))
             return
         print(f"주문 #{order.id}가 취소되었습니다.")
+    elif action in {"기록", "receipt"}:
+        if state.current_order_id is None:
+            print("선택된 주문이 없습니다.")
+            return
+        order = store.get_order(state.current_order_id)
+        if order is None or order.status is not OrderStatus.PAID:
+            print("결제 완료된 주문이 아닙니다.")
+            return
+        try:
+            filepath = store.save_receipt(order.id)
+            with open(filepath, "r", encoding="utf-8") as f:
+                print(f.read())
+        except Exception as exc:
+            print(f"영수증 조회 실패: {exc}")
     else:
         print("알 수 없는 주문 명령어입니다.")
 
@@ -210,6 +225,12 @@ def handle_pay(store: KioskStore, state: CLIState, args: list[str]) -> None:
 
     print(f"주문 #{order.id} 결제 완료 ({method}).")
 
+    try:
+        filepath = store.save_receipt(order.id)
+        print(f"영수증이 저장되었습니다: {filepath}")
+    except Exception as exc:
+        print(f"영수증 저장 실패: {exc}")
+
 
 def print_order(order) -> None:
     print(f"주문 #{order.id} ({format_status(order.status)})")
@@ -253,6 +274,7 @@ def parse_status(raw: str) -> OrderStatus | None:
     if status is None:
         print("잘못된 상태입니다. 진행중, 결제완료, 취소 중에서 선택하세요.")
     return status
+
 
 def format_status(status: OrderStatus) -> str:
     status_map = {

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from collections.abc import Iterable
 
 from cafe_order_kiosk.models import MenuItem, Order, OrderItem, OrderStatus, Payment
@@ -118,6 +119,40 @@ class KioskStore:
         order.paid_at = utc_now()
         order.payment = Payment(method=method, amount=amount, paid_at=order.paid_at)
         return order
+
+    def save_receipt(self, order_id: int, directory: str = ".") -> str:
+        order = self._require_order(order_id)
+        if order.status is not OrderStatus.PAID:
+            raise ValueError("Order is not paid")
+
+        filename = f"receipt_{order_id}.txt"
+        filepath = os.path.join(directory, filename)
+
+        lines = []
+        lines.append("=" * 36)
+        lines.append("         CAFE ORDER RECEIPT")
+        lines.append("=" * 36)
+        lines.append(f"Order #: {order.id}")
+        lines.append(f"Date   : {order.paid_at.strftime('%Y-%m-%d %H:%M:%S') if order.paid_at else '-'}")
+        if order.note:
+            lines.append(f"Note   : {order.note}")
+        lines.append("-" * 36)
+        for item in order.items:
+            lines.append(f"  {item.name} x{item.quantity}")
+            lines.append(f"    {item.unit_price:,} x {item.quantity} = {item.line_total:,} won")
+            if item.options:
+                lines.append(f"    Options: {', '.join(item.options)}")
+        lines.append("-" * 36)
+        lines.append(f"  Total  : {order.total:,} won")
+        lines.append(f"  Method : {order.payment.method if order.payment else '-'}")
+        lines.append("=" * 36)
+        lines.append("       Thank you for your order!")
+        lines.append("=" * 36)
+
+        with open(filepath, "w", encoding="utf-8") as f:
+            f.write("\n".join(lines))
+
+        return filepath
 
     def _require_order(self, order_id: int) -> Order:
         order = self._orders.get(order_id)
