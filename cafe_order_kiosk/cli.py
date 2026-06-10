@@ -189,26 +189,63 @@ def handle_pay(store: KioskStore, state: CLIState, args: list[str]) -> None:
         return
 
     method = args[0]
-    amount = None
-    if len(args) > 1:
-        amount = parse_int_arg(args[1:2], "amount")
-        if amount is None:
-            return
-
+    
     order = store.get_order(state.current_order_id)
     if order is None:
         print("주문을 찾을 수 없습니다.")
         return
-    if amount is None:
-        amount = order.total
 
+    # 1. 간단한 제조 요청사항 선택받기
+    print("\n" + "="*30)
+    print("       [ 제조 요청사항 선택 ]")
+    print("="*30)
+    print("1. 요청사항 없음 (기본 제조)")
+    print("2. 얼음 많이 주세요")
+    print("3. 연하게 타주세요 (1샷만)")
+    print("4. 조금 덜 달게 해주세요")
+    print("="*30)
+
+    while True:
+        try:
+            choice = int(input("요청사항 번호를 선택하세요 (1-4): "))
+            if choice in [1, 2, 3, 4]:
+                break
+            print("1번부터 4번 사이로 입력해주세요.")
+        except ValueError:
+            print("숫자만 입력 가능합니다.")
+
+    # 2. 선택한 내용에 따라 텍스트 매칭
+    memo_text = ""
+    if choice == 2:
+        memo_text = "얼음 많이"
+    elif choice == 3:
+        memo_text = "연하게(1샷)"
+    elif choice == 4:
+        memo_text = "덜 달게"
+
+    # 3. 기존 주문 메모 뒤에 붙여주기
+    if memo_text:
+        if order.note:
+            order.note = f"{order.note} / [요청] {memo_text}"
+        else:
+            order.note = f"[요청] {memo_text}"
+
+    # 백엔드 데이터 검증 금액은 원래 total 그대로 토스 (에러 원천 차단)
     try:
-        store.pay_order(order.id, method, amount)
+        store.pay_order(order.id, method, order.total)
     except ValueError as exc:
         print(str(exc))
         return
 
-    print(f"주문 #{order.id} 결제 완료 ({method}).")
+    # 4. 결제 완료 영수증 출력
+    print("\n" + "="*40)
+    print(f"               주문 #{order.id} 결제 완료")
+    print("="*40)
+    print(f" 결제 방식 : {method}")
+    print(f" 결제 금액 : {format_money(order.total)}")
+    if order.note:
+        print(f" 제조 메모 : {order.note}")
+    print("="*40 + "\n")
 
 
 def print_order(order) -> None:
@@ -253,6 +290,7 @@ def parse_status(raw: str) -> OrderStatus | None:
     if status is None:
         print("잘못된 상태입니다. 진행중, 결제완료, 취소 중에서 선택하세요.")
     return status
+
 
 def format_status(status: OrderStatus) -> str:
     status_map = {
