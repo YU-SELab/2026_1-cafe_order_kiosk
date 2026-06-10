@@ -1,0 +1,26 @@
+# Cafe Order Kiosk - Menu Data Configuration Template
+
+## Description
+This file serves as a standardized text-based database template for managing the kiosk's menu items. It allows administrators to easily update, add, or delete drinks and prices without modifying the main source code.
+
+## Data Format Guide
+- **Delimiter**: Columns are separated by the vertical bar (`|`) for clean structural mapping.
+- **Fields**: `[ID] | Category | Item Name | Price (KRW) | Status`
+- **Status Options**: `Available` (판매 중), `Sold Out` (품절)
+
+---
+
+## Standard Menu Configuration List
+
+| Item ID | Category | Item Name | Price (KRW) | Status |
+| :--- | :--- | :--- | :--- | :--- |
+| COF-001 | Coffee | Americano | 2,500 | **Available** |
+| COF-002 | Coffee | Cafe Latte | 3,500 | **Available** |
+| COF-003 | Coffee | Vanilla Latte | 3,800 | **Available** |
+| NON-001 | Non-Coffee | Green Tea Latte | 4,000 | **Available** |
+| NON-002 | Non-Coffee | Ice Tea (Peach) | 3,000 | **Sold Out** |
+| ADE-001 | Ade / Smoothie | Lemon Ade | 4,500 | **Available** |
+| ADE-002 | Ade / Smoothie | Strawberry Smoothie | 4,800 | **Available** |
+
+---
+> **Administrator Note**: When adding a new item, ensure the Item ID follows the prefix convention (e.g., COF for Coffee, NON for Non-Coffee, ADE for Ade). Always double-check the price format before deploying.
