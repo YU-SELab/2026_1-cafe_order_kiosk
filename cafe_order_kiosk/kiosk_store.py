@@ -111,7 +111,11 @@ class KioskStore:
             raise ValueError("Order is not open")
         if not order.items:
             raise ValueError("Order has no items")
-        if amount != order.total:
+        # [추가] 5000원 이상 주문 시 1000원 할인 로직 적용 (최종 결제 금액 계산)
+        discount = 1000 if order.total >= 5000 else 0
+        final_total = order.total - discount
+        # [변경] 기존의 order.total 대신 할인이 적용된 final_total과 결제 금액(amount)을 비교합니다.
+        if amount != final_total:
             raise ValueError("Payment amount does not match total")
 
         order.status = OrderStatus.PAID

@@ -175,8 +175,13 @@ def handle_orders(store: KioskStore, args: list[str]) -> None:
         return
 
     for order in orders:
+        # [추가] 리스트 화면에서도 할인된 최종 금액을 볼 수 있도록 계산 로직 추가
+        discount = 1000 if order.total >= 5000 else 0
+        final_total = order.total - discount
+        
+        # [변경] 기존의 order.total 대신 할인이 적용된 final_total을 표시
         print(
-            f"  #{order.id} {format_status(order.status)} - {format_money(order.total)}"
+            f"  #{order.id} {format_status(order.status)} - {format_money(final_total)}"
         )
 
 
@@ -199,8 +204,12 @@ def handle_pay(store: KioskStore, state: CLIState, args: list[str]) -> None:
     if order is None:
         print("주문을 찾을 수 없습니다.")
         return
+    # [추가] 결제 금액을 명시하지 않았을 때, 자동으로 들어갈 금액 계산
+    discount = 1000 if order.total >= 5000 else 0
+    final_total = order.total - discount
     if amount is None:
-        amount = order.total
+        # [변경] 기존에는 전액(order.total)이었으나, 할인된 최종 금액(final_total)을 기본 결제 금액으로 대입합니다.
+        amount = final_total
 
     try:
         store.pay_order(order.id, method, amount)
@@ -225,7 +234,11 @@ def print_order(order) -> None:
             f"  {idx}. {item.name}{options} x{item.quantity}"
             f" - {format_money(item.line_total)}"
         )
+    # [변경] 5000원 이상 주문 시 고객이 할인 내역을 확인할 수 있도록 합계 출력 부분을 수정했습니다.
     print(f"합계: {format_money(order.total)}")
+    if order.total >= 5000:
+        print(f"할인 적용: -{format_money(1000)}")
+        print(f"최종 결제 금액: {format_money(order.total - 1000)}")
 
 
 def parse_int_arg(args: list[str], name: str) -> int | None:
