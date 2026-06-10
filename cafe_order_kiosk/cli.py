@@ -39,6 +39,8 @@ def run_cli() -> int:
             print_help()
         elif command in {"메뉴", "menu"}:
             handle_menu(store)
+        elif command in {"커피메뉴", "coffee"}:
+            handle_coffee_menu(store)
         elif command in {"주문", "order"}:
             handle_order(store, state, args)
         elif command in {"주문목록", "orders"}:
@@ -54,6 +56,7 @@ def run_cli() -> int:
 def print_help() -> None:
     print("명령어:")
     print("\t메뉴")
+    print("\t커피메뉴")
     print("\t주문 생성 [메모]")
     print("\t주문 선택 <주문_id>")
     print("\t주문 추가 <메뉴_id> <수량> [옵션]")
@@ -75,6 +78,15 @@ def handle_menu(store: KioskStore) -> None:
             f"{description}"
         )
 
+def handle_coffee_menu(store: KioskStore) -> None:
+    print("커피 메뉴:")
+    for item in store.list_menu():
+        if item.category == "coffee":
+            description = f" - {item.description}" if item.description else ""
+            print(
+                f"\t{item.id}. {item.name} ({item.category}) - {format_money(item.price)}"
+                f"{description}"
+            )
 
 def handle_order(store: KioskStore, state: CLIState, args: list[str]) -> None:
     if not args:
