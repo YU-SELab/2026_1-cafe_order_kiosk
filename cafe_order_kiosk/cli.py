@@ -3,7 +3,7 @@ from __future__ import annotations
 import shlex
 from dataclasses import dataclass
 
-from cafe_order_kiosk.models import OrderStatus
+from cafe_order_kiosk.models import Order, OrderStatus
 from cafe_order_kiosk.kiosk_store import KioskStore
 from cafe_order_kiosk.utils import format_money
 
@@ -136,20 +136,16 @@ def handle_order(store: KioskStore, state: CLIState, args: list[str]) -> None:
             return
         print("항목이 삭제되었습니다.")
     elif action in {"조회", "show"}:
-        if state.current_order_id is None:
-            print("선택된 주문이 없습니다. 먼저 '주문 생성'을 사용하세요.")
-            return
-        order = store.get_order(state.current_order_id)
+        order = get_current_order(store, state)
         if order is None:
-            print("주문을 찾을 수 없습니다.")
             return
         print_order(order)
     elif action in {"취소", "cancel"}:
-        if state.current_order_id is None:
-            print("선택된 주문이 없습니다. 먼저 '주문 생성'을 사용하세요.")
+        order = get_current_order(store, state)
+        if order is None:
             return
         try:
-            order = store.cancel_order(state.current_order_id)
+            order = store.cancel_order(order.id)
         except ValueError as exc:
             print(str(exc))
             return
@@ -180,9 +176,23 @@ def handle_orders(store: KioskStore, args: list[str]) -> None:
         )
 
 
-def handle_pay(store: KioskStore, state: CLIState, args: list[str]) -> None:
+def get_current_order(store: KioskStore, state: CLIState) -> Order | None:
     if state.current_order_id is None:
         print("선택된 주문이 없습니다. 먼저 '주문 생성'을 사용하세요.")
+        return None
+
+    order = store.get_order(state.current_order_id)
+    if order is None:
+        state.current_order_id = None
+        print("주문을 찾을 수 없습니다.")
+        return None
+
+    return order
+
+
+def handle_pay(store: KioskStore, state: CLIState, args: list[str]) -> None:
+    order = get_current_order(store, state)
+    if order is None:
         return
     if not args:
         print("사용법: 결제 <방법> [금액]")
@@ -195,10 +205,6 @@ def handle_pay(store: KioskStore, state: CLIState, args: list[str]) -> None:
         if amount is None:
             return
 
-    order = store.get_order(state.current_order_id)
-    if order is None:
-        print("주문을 찾을 수 없습니다.")
-        return
     if amount is None:
         amount = order.total
 
