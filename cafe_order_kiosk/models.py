@@ -31,10 +31,21 @@ class OrderItem:
     quantity: int
     options: list[str] = field(default_factory=list)
 
+    OPTION_PRICES = {
+        "샷추가": 500,
+        "사이즈업": 1000,
+        "시럽추가": 300,
+        "펄추가": 700
+    }
+
     @property
     def line_total(self) -> int:
-        return self.unit_price * self.quantity
-
+        single_item_price = self.unit_price
+        
+        for option in self.options:
+            if option in self.OPTION_PRICES:
+                single_item_price += self.OPTION_PRICES[option]
+        return single_item_price * self.quantity
 
 @dataclass(frozen=True)
 class Payment:
