@@ -30,6 +30,28 @@ def test_remove_item_updates_total() -> None:
     assert order.total == 4000
 
 
+def test_update_order_note() -> None:
+    store = KioskStore.with_default_menu()
+    order = store.create_order(note="hot")
+
+    store.update_order_note(order.id, "less ice")
+
+    order = store.get_order(order.id)
+    assert order is not None
+    assert order.note == "less ice"
+
+
+def test_update_order_note_can_clear_note() -> None:
+    store = KioskStore.with_default_menu()
+    order = store.create_order(note="hot")
+
+    store.update_order_note(order.id, None)
+
+    order = store.get_order(order.id)
+    assert order is not None
+    assert order.note is None
+
+
 def test_pay_order_success() -> None:
     store = KioskStore.with_default_menu()
     order = store.create_order()

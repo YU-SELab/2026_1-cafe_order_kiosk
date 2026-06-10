@@ -94,6 +94,14 @@ class KioskStore:
         order.items.pop(line_index - 1)
         return order
 
+    def update_order_note(self, order_id: int, note: str | None) -> Order:
+        order = self._require_order(order_id)
+        if order.status is not OrderStatus.OPEN:
+            raise ValueError("Order is not open")
+
+        order.note = note
+        return order
+
     def cancel_order(self, order_id: int) -> Order:
         order = self._require_order(order_id)
         if order.status is OrderStatus.CANCELED:

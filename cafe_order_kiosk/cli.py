@@ -56,6 +56,7 @@ def print_help() -> None:
     print("\t메뉴")
     print("\t주문 생성 [메모]")
     print("\t주문 선택 <주문_id>")
+    print("\t주문 메모 <메모>")
     print("\t주문 추가 <메뉴_id> <수량> [옵션]")
     print("\t주문 삭제 <라인번호>")
     print("\t주문 조회")
@@ -78,7 +79,7 @@ def handle_menu(store: KioskStore) -> None:
 
 def handle_order(store: KioskStore, state: CLIState, args: list[str]) -> None:
     if not args:
-        print("주문 명령어: 생성, 선택, 추가, 삭제, 조회, 취소")
+        print("주문 명령어: 생성, 선택, 메모, 추가, 삭제, 조회, 취소")
         return
 
     action, tail = args[0], args[1:]
@@ -98,6 +99,20 @@ def handle_order(store: KioskStore, state: CLIState, args: list[str]) -> None:
             return
         state.current_order_id = order.id
         print(f"주문 #{order.id}를 선택했습니다.")
+    elif action in {"메모", "note"}:
+        if state.current_order_id is None:
+            print("선택된 주문이 없습니다. 먼저 '주문 생성'을 사용하세요.")
+            return
+        note = " ".join(tail).strip() or None
+        try:
+            order = store.update_order_note(state.current_order_id, note)
+        except ValueError as exc:
+            print(str(exc))
+            return
+        if order.note:
+            print(f"주문 #{order.id} 메모가 수정되었습니다: {order.note}")
+        else:
+            print(f"주문 #{order.id} 메모가 삭제되었습니다.")
     elif action in {"추가", "add"}:
         if state.current_order_id is None:
             print("선택된 주문이 없습니다. 먼저 '주문 생성'을 사용하세요.")
