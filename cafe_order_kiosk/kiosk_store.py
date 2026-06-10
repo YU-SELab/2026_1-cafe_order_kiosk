@@ -144,5 +144,6 @@ class KioskStore:
             return None
 
         top_menu_name = popular[0][0]
-        return f"가장 많이 팔린 메뉴는 {top_menu_name} 입니다!   
+        return f"가장 많이 팔린 메뉴는 {top_menu_name} 입니다!"
+  
     
