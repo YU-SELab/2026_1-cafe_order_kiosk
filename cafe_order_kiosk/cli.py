@@ -209,6 +209,7 @@ def handle_pay(store: KioskStore, state: CLIState, args: list[str]) -> None:
         return
 
     print(f"주문 #{order.id} 결제 완료 ({method}).")
+    print_receipt(order, method)
 
 
 def print_order(order) -> None:
@@ -261,3 +262,20 @@ def format_status(status: OrderStatus) -> str:
         OrderStatus.CANCELED: "취소",
     }
     return status_map.get(status, status.value)
+
+def print_receipt(order, method: str) -> None:
+    print("=" * 30)
+    print("         영수증")
+    print("=" * 30)
+    print(f"주문 번호: #{order.id}")
+    if order.note:
+        print(f"메모: {order.note}")
+    print("-" * 30)
+    for item in order.items:
+        options = f" [{', '.join(item.options)}]" if item.options else ""
+        print(f"  {item.name}{options} x{item.quantity}  {format_money(item.line_total)}")
+    print("-" * 30)
+    print(f"합계:    {format_money(order.total)}")
+    print(f"결제수단: {method}")
+    print("=" * 30)
+    print("감사합니다!")
