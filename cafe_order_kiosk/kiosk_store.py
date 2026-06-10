@@ -4,6 +4,12 @@ from collections.abc import Iterable
 
 from cafe_order_kiosk.models import MenuItem, Order, OrderItem, OrderStatus, Payment
 from cafe_order_kiosk.utils import utc_now
+from cafe_order_kiosk.validation import (
+    MAX_ITEMS_PER_ORDER,
+    clean_note,
+    clean_options,
+    validate_quantity,
+)
 
 DEFAULT_MENU: tuple[MenuItem, ...] = (
     MenuItem(id=1, name="Americano", price=3500, category="coffee"),
@@ -42,7 +48,7 @@ class KioskStore:
         order_id = self._next_order_id
         self._next_order_id += 1
 
-        order = Order(id=order_id, note=note)
+        order = Order(id=order_id, note=clean_note(note))
         self._orders[order_id] = order
         return order
 
@@ -65,21 +71,26 @@ class KioskStore:
         order = self._require_order(order_id)
         if order.status is not OrderStatus.OPEN:
             raise ValueError("Order is not open")
-        if quantity < 1:
-            raise ValueError("Quantity must be at least 1")
+
+        quantity = validate_quantity(quantity)
+        clean_opts = clean_options(options)
 
         menu_item = self._menu.get(menu_item_id)
         if menu_item is None:
             raise ValueError("Menu item not found")
         if not menu_item.is_available:
             raise ValueError("Menu item is not available")
+        if len(order.items) >= MAX_ITEMS_PER_ORDER:
+            raise ValueError(
+                f"한 주문에는 최대 {MAX_ITEMS_PER_ORDER}개 항목까지 담을 수 있습니다."
+            )
 
         order_item = OrderItem(
             menu_item_id=menu_item.id,
             name=menu_item.name,
             unit_price=menu_item.price,
             quantity=quantity,
-            options=options or [],
+            options=clean_opts,
         )
         order.items.append(order_item)
         return order
