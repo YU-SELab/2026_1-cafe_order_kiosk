@@ -124,3 +124,26 @@ class KioskStore:
         if order is None:
             raise ValueError("Order not found")
         return order
+
+    def top3_menu(self, n =3):
+        sales = {}
+        for order in self._orders.values():
+            if order.status != OrderStatus.PAID:
+                continue
+
+            for item in order.items:
+                sales[item.name] = sales.get(item.name, 0) + item.quantity
+
+        sorted_sales = sorted( sales.items(), key=lambda x: x[1], reverse= True)
+        return sorted_sales[:n]
+
+    def recommend(self) -> str | None:
+        popular = self.top3_menu(n=1)
+
+        if not popular:
+            return None
+
+        top_menu_name = popular[0][0]
+        return f"가장 많이 팔린 메뉴는 {top_menu_name} 입니다!"
+  
+    

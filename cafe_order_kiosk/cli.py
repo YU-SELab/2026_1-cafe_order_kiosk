@@ -45,6 +45,10 @@ def run_cli() -> int:
             handle_orders(store, args)
         elif command in {"결제", "pay"}:
             handle_pay(store, state, args)
+        elif command in {"인기메뉴", "popular"}:
+            handle_popular_menu(store)
+        elif command in {"추천메뉴", "recommend"}:
+            handle_recommend_menu(store)
         else:
             print("알 수 없는 명령입니다. '도움말'을 입력하세요.")
     print("종료합니다.")
@@ -64,6 +68,8 @@ def print_help() -> None:
     print("\t결제 <방법> [금액]")
     print("\t도움말")
     print("\t종료")
+    print("\t인기메뉴")
+    print("\t추천메뉴")
 
 
 def handle_menu(store: KioskStore) -> None:
@@ -261,3 +267,24 @@ def format_status(status: OrderStatus) -> str:
         OrderStatus.CANCELED: "취소",
     }
     return status_map.get(status, status.value)
+def handle_popular_menu(store: KioskStore) -> None:
+    popular = store.top3_menu()
+
+    if not popular:
+        print("판매하지 않았습니다.")
+        return
+
+    print("인기 메뉴 Top3")
+    for rank, (name, count) in enumerate(popular, start=1):
+        print(f"{rank}. {name} ({count}개)")
+
+def handle_recommend_menu(store: KioskStore) -> None:
+    result = store.recommend()
+
+    if result is None:
+        print("추천 메뉴가 없습니다.")
+        return
+
+    print(f"오늘의 추천: {result}")
+
+
