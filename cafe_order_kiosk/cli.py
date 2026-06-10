@@ -5,8 +5,7 @@ from dataclasses import dataclass
 
 from cafe_order_kiosk.models import OrderStatus
 from cafe_order_kiosk.kiosk_store import KioskStore
-from cafe_order_kiosk.utils import format_money
-
+from cafe_order_kiosk.utils import format_money, get_welcome_banner, get_thank_you_art
 
 @dataclass
 class CLIState:
@@ -17,7 +16,8 @@ def run_cli() -> int:
     store = KioskStore.with_default_menu()
     state = CLIState()
 
-    print("카페 주문 키오스크")
+    print(get_welcome_banner())
+    print("카페 주문 키오스크에 오신 것을 환영합니다.")
     print("명령어 목록은 '도움말'을 입력하세요. 가격은 원 단위 정수입니다.")
 
     while True:
@@ -208,8 +208,13 @@ def handle_pay(store: KioskStore, state: CLIState, args: list[str]) -> None:
         print(str(exc))
         return
 
-    print(f"주문 #{order.id} 결제 완료 ({method}).")
-
+    print("\n" + "="*30)
+    print(f"   주문 #{order.id} 결제 완료!")
+    print(f"   결제 수단: {method}")
+    print(f"   결제 금액: {format_money(amount)}원")
+    print("="*30)
+    print(get_thank_you_art())
+    print("맛있게 준비해 드릴게요!\n")
 
 def print_order(order) -> None:
     print(f"주문 #{order.id} ({format_status(order.status)})")
