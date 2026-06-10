@@ -45,6 +45,11 @@ def run_cli() -> int:
             handle_orders(store, args)
         elif command in {"결제", "pay"}:
             handle_pay(store, state, args)
+
+        # 0610_판매 통계 메뉴 추가_sj
+        elif command in {"통계", "stats"}:
+            handle_stats(store)
+
         else:
             print("알 수 없는 명령입니다. '도움말'을 입력하세요.")
     print("종료합니다.")
@@ -62,6 +67,7 @@ def print_help() -> None:
     print("\t주문 취소")
     print("\t주문목록 목록 [진행중|결제완료|취소]")
     print("\t결제 <방법> [금액]")
+    print("\t통계") # 0610_판매 통계 도움 안내 명령어 추가_sj
     print("\t도움말")
     print("\t종료")
 
@@ -261,3 +267,28 @@ def format_status(status: OrderStatus) -> str:
         OrderStatus.CANCELED: "취소",
     }
     return status_map.get(status, status.value)
+
+# 0610_판매 통계 렌더(출력) 기능 추가_sj
+def handle_stats(store: KioskStore) -> None:
+    stats = store.get_sales_stats()
+
+    if stats["total_orders"] == 0:
+        print("결제 완료된 주문이 없습니다.")
+        return
+
+    print(f"결제 완료 주문 수: {stats['total_orders']}건")
+    print(f"총 매출: {format_money(stats['total_sales'])}")
+
+    print("인기 메뉴 TOP3:")
+    if stats["top_menus"]:
+        for rank, (name, qty) in enumerate(stats["top_menus"], start=1):
+            print(f"  {rank}. {name} - {qty}잔")
+    else:
+        print("  (판매 내역 없음)")
+
+    print("결제 수단별 건수:")
+    if stats["payment_methods"]:
+        for method, count in stats["payment_methods"].items():
+            print(f"  {method}: {count}건")
+    else:
+        print("  (결제 내역 없음)")
