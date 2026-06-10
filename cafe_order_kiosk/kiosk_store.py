@@ -5,6 +5,16 @@ from collections.abc import Iterable
 from cafe_order_kiosk.models import MenuItem, Order, OrderItem, OrderStatus, Payment
 from cafe_order_kiosk.utils import utc_now
 
+DRINK_CATEGORIES = {"coffee", "tea", "juice"}
+SIZE_PRICE_ADJUSTMENTS = {
+    "regular": 0,
+    "large": 500,
+}
+SIZE_LABELS = {
+    "regular": "Regular",
+    "large": "Large(+500)",
+}
+
 DEFAULT_MENU: tuple[MenuItem, ...] = (
     MenuItem(id=1, name="Americano", price=3500, category="coffee"),
     MenuItem(id=2, name="Latte", price=4000, category="coffee"),
@@ -61,6 +71,7 @@ class KioskStore:
         menu_item_id: int,
         quantity: int,
         options: list[str] | None = None,
+        size: str | None = None,
     ) -> Order:
         order = self._require_order(order_id)
         if order.status is not OrderStatus.OPEN:
@@ -74,12 +85,22 @@ class KioskStore:
         if not menu_item.is_available:
             raise ValueError("Menu item is not available")
 
+        normalized_size = (size or "regular").lower()
+        if normalized_size not in SIZE_PRICE_ADJUSTMENTS:
+            raise ValueError("Invalid size. Choose regular or large")
+        if normalized_size != "regular" and menu_item.category not in DRINK_CATEGORIES:
+            raise ValueError("Size option is only available for drinks")
+
+        item_options = options or []
+        if menu_item.category in DRINK_CATEGORIES:
+            item_options = [SIZE_LABELS[normalized_size], *item_options]
+
         order_item = OrderItem(
             menu_item_id=menu_item.id,
             name=menu_item.name,
-            unit_price=menu_item.price,
+            unit_price=menu_item.price + SIZE_PRICE_ADJUSTMENTS[normalized_size],
             quantity=quantity,
-            options=options or [],
+            options=item_options,
         )
         order.items.append(order_item)
         return order
