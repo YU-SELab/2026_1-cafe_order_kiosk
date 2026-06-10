@@ -3,7 +3,7 @@ from __future__ import annotations
 import shlex
 from dataclasses import dataclass
 
-from cafe_order_kiosk.models import OrderStatus
+from cafe_order_kiosk.models import Order, OrderStatus, SalesReport
 from cafe_order_kiosk.kiosk_store import KioskStore
 from cafe_order_kiosk.utils import format_money
 
@@ -45,6 +45,8 @@ def run_cli() -> int:
             handle_orders(store, args)
         elif command in {"결제", "pay"}:
             handle_pay(store, state, args)
+        elif command in {"매출", "매출통계", "sales", "판매", "판매리포트", "report"}:
+            handle_sales(store, command, args)
         else:
             print("알 수 없는 명령입니다. '도움말'을 입력하세요.")
     print("종료합니다.")
@@ -62,6 +64,8 @@ def print_help() -> None:
     print("\t주문 취소")
     print("\t주문목록 목록 [진행중|결제완료|취소]")
     print("\t결제 <방법> [금액]")
+    print("\t매출 통계")
+    print("\t판매 리포트")
     print("\t도움말")
     print("\t종료")
 
@@ -211,7 +215,86 @@ def handle_pay(store: KioskStore, state: CLIState, args: list[str]) -> None:
     print(f"주문 #{order.id} 결제 완료 ({method}).")
 
 
-def print_order(order) -> None:
+def handle_sales(store: KioskStore, command: str, args: list[str]) -> None:
+    if command in {"매출통계"}:
+        if args:
+            print("사용법: 매출 통계")
+            return
+        print_sales_summary(store.get_sales_report())
+        return
+
+    if command in {"판매리포트"}:
+        if args:
+            print("사용법: 판매 리포트")
+            return
+        print_sales_report(store.get_sales_report())
+        return
+
+    if command in {"판매", "report"}:
+        if args and args[0] not in {"리포트", "report"}:
+            print("사용법: 판매 리포트")
+            return
+        print_sales_report(store.get_sales_report())
+        return
+
+    if not args:
+        print("사용법: 매출 통계 또는 판매 리포트")
+        return
+
+    action = args[0]
+    report = store.get_sales_report()
+    if action in {"통계", "summary"}:
+        print_sales_summary(report)
+    elif action in {"리포트", "report"}:
+        print_sales_report(report)
+    else:
+        print("사용법: 매출 통계 또는 판매 리포트")
+
+
+def print_sales_summary(report: SalesReport) -> None:
+    print("매출 통계")
+    print(f"  결제완료 주문: {report.paid_order_count}건")
+    print(f"  총 매출: {format_money(report.total_sales)}")
+    print(f"  판매 수량: {report.total_items_sold}개")
+    print(f"  평균 주문 금액: {format_money(report.average_order_amount)}")
+    print(f"  진행중 주문: {report.open_order_count}건")
+    print(f"  취소 주문: {report.canceled_order_count}건")
+
+    best_seller = report.best_seller
+    if best_seller is None:
+        print("  베스트셀러: 없음")
+    else:
+        print(
+            f"  베스트셀러: {best_seller.name} "
+            f"{best_seller.quantity}개 / {format_money(best_seller.sales_amount)}"
+        )
+
+
+def print_sales_report(report: SalesReport) -> None:
+    print_sales_summary(report)
+
+    print("\n상품별 판매 리포트")
+    if not report.menu_sales:
+        print("  결제 완료된 판매 내역이 없습니다.")
+    else:
+        for idx, item in enumerate(report.menu_sales, start=1):
+            print(
+                f"  {idx}. {item.name} "
+                f"- {item.quantity}개 / {format_money(item.sales_amount)}"
+            )
+
+    print("\n결제수단별 매출")
+    if not report.payment_sales:
+        print("  결제 내역이 없습니다.")
+    else:
+        for payment in report.payment_sales:
+            print(
+                f"  {payment.method}: {payment.count}건 / "
+                f"{format_money(payment.sales_amount)}"
+            )
+
+
+def print_order(order: Order) -> None:
     print(f"주문 #{order.id} ({format_status(order.status)})")
     if order.note:
         print(f"메모: {order.note}")

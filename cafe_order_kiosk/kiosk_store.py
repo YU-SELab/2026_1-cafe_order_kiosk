@@ -2,7 +2,16 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
-from cafe_order_kiosk.models import MenuItem, Order, OrderItem, OrderStatus, Payment
+from cafe_order_kiosk.models import (
+    MenuItem,
+    MenuSales,
+    Order,
+    OrderItem,
+    OrderStatus,
+    Payment,
+    PaymentSales,
+    SalesReport,
+)
 from cafe_order_kiosk.utils import utc_now
 
 DEFAULT_MENU: tuple[MenuItem, ...] = (
@@ -118,6 +127,71 @@ class KioskStore:
         order.paid_at = utc_now()
         order.payment = Payment(method=method, amount=amount, paid_at=order.paid_at)
         return order
+
+    def get_sales_report(self) -> SalesReport:
+        paid_orders = [
+            order for order in self._orders.values() if order.status is OrderStatus.PAID
+        ]
+
+        menu_totals: dict[int, tuple[str, int, int]] = {}
+        payment_totals: dict[str, tuple[int, int]] = {}
+        total_items_sold = 0
+
+        for order in paid_orders:
+            for item in order.items:
+                total_items_sold += item.quantity
+                name, quantity, sales_amount = menu_totals.get(
+                    item.menu_item_id, (item.name, 0, 0)
+                )
+                menu_totals[item.menu_item_id] = (
+                    name,
+                    quantity + item.quantity,
+                    sales_amount + item.line_total,
+                )
+
+            if order.payment is not None:
+                count, sales_amount = payment_totals.get(order.payment.method, (0, 0))
+                payment_totals[order.payment.method] = (
+                    count + 1,
+                    sales_amount + order.payment.amount,
+                )
+
+        menu_sales = [
+            MenuSales(
+                menu_item_id=menu_item_id,
+                name=name,
+                quantity=quantity,
+                sales_amount=sales_amount,
+            )
+            for menu_item_id, (name, quantity, sales_amount) in menu_totals.items()
+        ]
+        menu_sales.sort(
+            key=lambda item: (-item.sales_amount, -item.quantity, item.menu_item_id)
+        )
+
+        payment_sales = [
+            PaymentSales(method=method, count=count, sales_amount=sales_amount)
+            for method, (count, sales_amount) in payment_totals.items()
+        ]
+        payment_sales.sort(key=lambda item: (-item.sales_amount, item.method))
+
+        return SalesReport(
+            paid_order_count=len(paid_orders),
+            open_order_count=len(
+                [order for order in self._orders.values() if order.status is OrderStatus.OPEN]
+            ),
+            canceled_order_count=len(
+                [
+                    order
+                    for order in self._orders.values()
+                    if order.status is OrderStatus.CANCELED
+                ]
+            ),
+            total_sales=sum(order.total for order in paid_orders),
+            total_items_sold=total_items_sold,
+            menu_sales=menu_sales,
+            payment_sales=payment_sales,
+        )
 
     def _require_order(self, order_id: int) -> Order:
         order = self._orders.get(order_id)

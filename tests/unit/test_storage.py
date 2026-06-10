@@ -63,3 +63,49 @@ def test_cancel_paid_order_is_error() -> None:
 
     with pytest.raises(ValueError, match="Paid order cannot be canceled"):
         store.cancel_order(order.id)
+
+
+def test_sales_report_counts_only_paid_orders() -> None:
+    store = KioskStore.with_default_menu()
+
+    paid_order = store.create_order()
+    store.add_item(paid_order.id, menu_item_id=1, quantity=2)
+    store.add_item(paid_order.id, menu_item_id=2, quantity=1)
+    store.pay_order(paid_order.id, method="card", amount=11000)
+
+    open_order = store.create_order()
+    store.add_item(open_order.id, menu_item_id=10, quantity=1)
+
+    canceled_order = store.create_order()
+    store.cancel_order(canceled_order.id)
+
+    report = store.get_sales_report()
+
+    assert report.paid_order_count == 1
+    assert report.open_order_count == 1
+    assert report.canceled_order_count == 1
+    assert report.total_sales == 11000
+    assert report.total_items_sold == 3
+    assert report.average_order_amount == 11000
+    assert report.best_seller is not None
+    assert report.best_seller.name == "Americano"
+
+
+def test_sales_report_menu_and_payment_sorting() -> None:
+    store = KioskStore.with_default_menu()
+
+    first_order = store.create_order()
+    store.add_item(first_order.id, menu_item_id=1, quantity=1)
+    store.add_item(first_order.id, menu_item_id=10, quantity=1)
+    store.pay_order(first_order.id, method="card", amount=8700)
+
+    second_order = store.create_order()
+    store.add_item(second_order.id, menu_item_id=10, quantity=1)
+    store.pay_order(second_order.id, method="cash", amount=5200)
+
+    report = store.get_sales_report()
+
+    assert [item.name for item in report.menu_sales[:2]] == ["Cheesecake", "Americano"]
+    assert report.menu_sales[0].quantity == 2
+    assert report.menu_sales[0].sales_amount == 10400
+    assert [payment.method for payment in report.payment_sales] == ["card", "cash"]
