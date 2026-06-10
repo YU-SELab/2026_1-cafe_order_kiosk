@@ -124,3 +124,27 @@ class KioskStore:
         if order is None:
             raise ValueError("Order not found")
         return order
+    def generate_receipt(self, order_id: int) -> str:
+        order = self._require_order(order_id)
+        if order.status is not OrderStatus.PAID:
+            raise ValueError("Paid order is required to generate a receipt")
+
+        lines = ["=" * 30]
+        lines.append(f"      ORDER RECEIPT #{order.id}")
+        lines.append("=" * 30)
+        
+        for item in order.items:
+            options_str = f" ({', '.join(item.options)})" if item.options else ""
+            lines.append(f" {item.name}{options_str}")
+            lines.append(f"   {item.unit_price:,} KRW x {item.quantity} = {item.unit_price * item.quantity:,} KRW")
+            
+        lines.append("-" * 30)
+        lines.append(f" TOTAL AMOUNT: {order.total:,} KRW")
+        if order.payment:
+            lines.append(f" PAID BY: {order.payment.method.upper()}")
+            lines.append(f" PAID AT: {order.payment.paid_at.strftime('%Y-%m-%d %H:%M:%S')}")
+        lines.append("=" * 30)
+        
+        receipt_text = "\n".join(lines)
+        print("\n" + receipt_text + "\n")
+        return receipt_text
