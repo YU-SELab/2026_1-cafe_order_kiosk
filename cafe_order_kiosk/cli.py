@@ -45,6 +45,8 @@ def run_cli() -> int:
             handle_orders(store, args)
         elif command in {"결제", "pay"}:
             handle_pay(store, state, args)
+        elif command in {"매출", "report"}:
+            handle_report(store)
         else:
             print("알 수 없는 명령입니다. '도움말'을 입력하세요.")
     print("종료합니다.")
@@ -62,6 +64,7 @@ def print_help() -> None:
     print("\t주문 취소")
     print("\t주문목록 목록 [진행중|결제완료|취소]")
     print("\t결제 <방법> [금액]")
+    print("\t매출")
     print("\t도움말")
     print("\t종료")
 
@@ -209,6 +212,25 @@ def handle_pay(store: KioskStore, state: CLIState, args: list[str]) -> None:
         return
 
     print(f"주문 #{order.id} 결제 완료 ({method}).")
+
+
+def handle_report(store: KioskStore) -> None:
+    report = store.sales_report()
+    paid_orders = report["paid_orders"]
+    total_revenue = report["total_revenue"]
+    items_sold = report["items_sold"]
+    assert isinstance(total_revenue, int)
+    assert isinstance(items_sold, dict)
+
+    print("매출 리포트:")
+    print(f"\t결제 완료 주문: {paid_orders}건")
+    print(f"\t총 매출: {format_money(total_revenue)}")
+    if items_sold:
+        print("\t메뉴별 판매량:")
+        for name, quantity in items_sold.items():
+            print(f"\t\t{name}: {quantity}개")
+    else:
+        print("\t판매된 메뉴가 없습니다.")
 
 
 def print_order(order) -> None:

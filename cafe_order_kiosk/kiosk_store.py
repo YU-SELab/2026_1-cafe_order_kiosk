@@ -119,6 +119,40 @@ class KioskStore:
         order.payment = Payment(method=method, amount=amount, paid_at=order.paid_at)
         return order
 
+    def sales_report(self) -> dict[str, object]:
+        """Aggregate sales across all paid orders.
+
+        Returns total revenue, the number of paid orders, and the
+        quantity sold per menu item (keyed by item name, sorted by
+        quantity descending then name).
+        """
+        paid_orders = [
+            order
+            for order in self._orders.values()
+            if order.status is OrderStatus.PAID
+        ]
+        total_revenue = sum(order.total for order in paid_orders)
+
+        quantity_by_item: dict[str, int] = {}
+        for order in paid_orders:
+            for item in order.items:
+                quantity_by_item[item.name] = (
+                    quantity_by_item.get(item.name, 0) + item.quantity
+                )
+
+        items_sold = dict(
+            sorted(
+                quantity_by_item.items(),
+                key=lambda pair: (-pair[1], pair[0]),
+            )
+        )
+
+        return {
+            "paid_orders": len(paid_orders),
+            "total_revenue": total_revenue,
+            "items_sold": items_sold,
+        }
+
     def _require_order(self, order_id: int) -> Order:
         order = self._orders.get(order_id)
         if order is None:
