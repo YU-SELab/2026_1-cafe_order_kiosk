@@ -201,6 +201,9 @@ def handle_pay(store: KioskStore, state: CLIState, args: list[str]) -> None:
         return
     if amount is None:
         amount = order.total
+    if order.total < 3000:
+        print("최소 주문 금액은 3000원 입니다. 메뉴를 더 추가해주세요.")
+        return
 
     try:
         store.pay_order(order.id, method, amount)
