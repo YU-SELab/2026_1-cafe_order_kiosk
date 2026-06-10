@@ -45,6 +45,9 @@ def run_cli() -> int:
             handle_orders(store, args)
         elif command in {"결제", "pay"}:
             handle_pay(store, state, args)
+        elif command in {"통계", "stats"}:
+            handle_stats(store)
+
         else:
             print("알 수 없는 명령입니다. '도움말'을 입력하세요.")
     print("종료합니다.")
@@ -62,6 +65,7 @@ def print_help() -> None:
     print("\t주문 취소")
     print("\t주문목록 목록 [진행중|결제완료|취소]")
     print("\t결제 <방법> [금액]")
+    print("\t통계")
     print("\t도움말")
     print("\t종료")
 
@@ -261,3 +265,25 @@ def format_status(status: OrderStatus) -> str:
         OrderStatus.CANCELED: "취소",
     }
     return status_map.get(status, status.value)
+
+def handle_stats(store: KioskStore) -> None:
+    orders = store.list_orders()
+
+    total_orders = len(orders)
+
+    paid_orders = sum(
+        1
+        for order in orders
+        if order.status == OrderStatus.PAID
+    )
+
+    total_sales = sum(
+        order.total
+        for order in orders
+        if order.status == OrderStatus.PAID
+    )
+
+    print("=== 통계 ===")
+    print(f"총 주문 수: {total_orders}")
+    print(f"결제 완료 주문 수: {paid_orders}")
+    print(f"총 매출: {format_money(total_sales)}")
