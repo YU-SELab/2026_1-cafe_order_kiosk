@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from cafe_order_kiosk.cli import run_cli
+from cli import run_cli
 
 
 def main() -> int:
