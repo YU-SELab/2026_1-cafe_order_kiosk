@@ -11,7 +11,7 @@ from cafe_order_kiosk.utils import format_money
 @dataclass
 class CLIState:
     current_order_id: int | None = None
-
+    points: int = 0
 
 def run_cli() -> int:
     store = KioskStore.with_default_menu()
@@ -116,8 +116,34 @@ def handle_order(store: KioskStore, state: CLIState, args: list[str]) -> None:
             if options_text
             else []
         )
+        
         try:
             store.add_item(state.current_order_id, menu_id, quantity, options)
+        except ValueError as exc:
+            print(str(exc))
+            return
+
+        print("항목이 추가되었습니다.")
+        state.points += quantity
+        print(f"현재 적립: {state.points}개")
+
+        if state.points >= 10:
+            print("🎉 무료 음료 1잔 지급!")
+            state.points -= 10
+        menu_id = parse_int_arg(tail[:1], "menu_id")
+        quantity = parse_int_arg(tail[1:2], "qty")
+        if menu_id is None or quantity is None:
+            return
+
+        options_text = " ".join(tail[2:]).strip()
+        options = (
+            [option.strip() for option in options_text.split(",") if option.strip()]
+            if options_text
+            else []
+        )
+        try:
+            store.add_item(state.current_order_id, menu_id, quantity, options)
+            state.points += quantity
         except ValueError as exc:
             print(str(exc))
             return
