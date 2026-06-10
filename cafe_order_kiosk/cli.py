@@ -38,7 +38,7 @@ def run_cli() -> int:
         elif command in {"도움말", "help"}:
             print_help()
         elif command in {"메뉴", "menu"}:
-            handle_menu(store)
+            handle_menu(store, args)
         elif command in {"주문", "order"}:
             handle_order(store, state, args)
         elif command in {"주문목록", "orders"}:
@@ -66,9 +66,18 @@ def print_help() -> None:
     print("\t종료")
 
 
-def handle_menu(store: KioskStore) -> None:
-    print("메뉴:")
-    for item in store.list_menu():
+def handle_menu(store: KioskStore, args: list[str]) -> None:
+    category = args[0] if args else None
+    menu_items = store.list_menu(category=category)
+
+    if not menu_items:
+        print(f"'{category}' 카테고리에 해당하는 메뉴가 없습니다.")
+        return
+
+    title_suffix = f" ({category})" if category else " (전체)"
+    print(f"메뉴{title_suffix}:")
+
+    for item in menu_items:
         description = f" - {item.description}" if item.description else ""
         print(
             f"\t{item.id}. {item.name} ({item.category}) - {format_money(item.price)}"
