@@ -45,6 +45,8 @@ def run_cli() -> int:
             handle_orders(store, args)
         elif command in {"결제", "pay"}:
             handle_pay(store, state, args)
+        elif command in {"영수증", "receipt"}:
+            handle_receipt(store, state)
         else:
             print("알 수 없는 명령입니다. '도움말'을 입력하세요.")
     print("종료합니다.")
@@ -62,6 +64,7 @@ def print_help() -> None:
     print("\t주문 취소")
     print("\t주문목록 목록 [진행중|결제완료|취소]")
     print("\t결제 <방법> [금액]")
+    print("\t영수증")
     print("\t도움말")
     print("\t종료")
 
@@ -209,6 +212,33 @@ def handle_pay(store: KioskStore, state: CLIState, args: list[str]) -> None:
         return
 
     print(f"주문 #{order.id} 결제 완료 ({method}).")
+def handle_receipt(store: KioskStore, state: CLIState) -> None:
+    if state.current_order_id is None:
+        print("선택된 주문이 없습니다. 먼저 '주문 생성'을 사용하세요.")
+        return
+
+    order = store.get_order(state.current_order_id)
+    if order is None:
+        print("주문을 찾을 수 없습니다.")
+        return
+
+    print("===== 영수증 =====")
+    print(f"주문번호: {order.id}")
+    print(f"상태: {format_status(order.status)}")
+    if order.note:
+        print(f"메모: {order.note}")
+    print("주문 내역:")
+    if not order.items:
+        print("  (비어 있음)")
+    else:
+        for item in order.items:
+            options = f" [{', '.join(item.options)}]" if item.options else ""
+            print(
+                f"  - {item.name}{options} x{item.quantity}"
+                f" = {format_money(item.line_total)}"
+            )
+    print(f"총 금액: {format_money(order.total)}")
+    print("================")
 
 
 def print_order(order) -> None:
