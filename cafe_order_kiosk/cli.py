@@ -67,8 +67,51 @@ def print_help() -> None:
 
 
 def handle_menu(store: KioskStore) -> None:
-    print("메뉴:")
-    for item in store.list_menu():
+    all_items = store.list_menu()
+    while True:
+        print("어떤 종류을 검색하시겠습니까?")
+        print("  1: 커피      2: 차      3: 주스     ")
+        print("  4: 빵        5: 디저트  6: 전체 보기")
+        print("  0: 이전으로")
+        try:
+            choice = input("선택> ").strip()
+        except (EOFError, KeyboardInterrupt):
+            print()
+            return
+
+        if choice == "0":
+            print("\n 메뉴 검색을 취소하고 이전 화면으로 돌아갑니다.\n")
+            return 
+
+        if choice == "1":
+            items = [item for item in all_items if item.category == "coffee"]
+            print("\n커피 메뉴 목록")
+            break
+        elif choice == "2":
+            items = [item for item in all_items if item.category == "tea"]
+            print("\n차 메뉴 목록")
+            break
+        elif choice == "3":
+            items = [item for item in all_items if item.category == "juice"]
+            print("\n주스 메뉴 목록")
+            break
+        elif choice == "4":
+            items = [item for item in all_items if item.category == "bakery"]
+            print("\n빵 메뉴 목록")
+            break
+        elif choice == "5":
+            items = [item for item in all_items if item.category == "dessert"]
+            print("\n디저트 메뉴 목록")
+            break
+        elif choice == "6":
+            items = all_items
+            print("\n전체 메뉴 목록")
+            break
+        else:
+            print("\n잘못된 입력입니다. 다시 입력해 주세요.\n")
+
+
+    for item in items:
         description = f" - {item.description}" if item.description else ""
         print(
             f"\t{item.id}. {item.name} ({item.category}) - {format_money(item.price)}"
