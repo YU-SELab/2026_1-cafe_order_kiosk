@@ -1,6 +1,10 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
+import json                      # JSON 파일 처리
+from dataclasses import asdict   # 데이터클래스를 딕셔너리로 변환
+from datetime import datetime    # 시간 데이터 확인용
+from enum import Enum            # 상태 데이터 확인용
 
 from cafe_order_kiosk.models import MenuItem, Order, OrderItem, OrderStatus, Payment, OptionItem
 from cafe_order_kiosk.utils import utc_now
@@ -27,6 +31,15 @@ DEFAULT_OPTIONS: tuple[OptionItem, ...] = (
     OptionItem(id=6, name="Extra Ice", price=0),
     OptionItem(id=7, name="Light", price=0),
 )
+
+class KioskEncoder(json.JSONEncoder):
+    """datetime과 Enum 객체를 JSON 문자열로 변환해주는 전용 인코더"""
+    def default(self, obj):
+        if isinstance(obj, datetime):
+            return obj.isoformat()
+        if isinstance(obj, Enum):
+            return obj.value
+        return super().default(obj)
 
 class KioskStore:
     def __init__(self, menu_items: Iterable[MenuItem] | None = None,
@@ -66,8 +79,19 @@ class KioskStore:
             orders = [order for order in orders if order.status == status]
         return sorted(orders, key=lambda order: order.id)
 
-    def get_order(self, order_id: int) -> Order | None:
-        return self._orders.get(order_id)
+        # 결제된 주문들을 모아서 orders.json에 저장
+    def _save_orders_to_json(self) -> None:
+        try:
+            with open("orders.json", "w", encoding="utf-8") as f:
+                # 상태가 PAID(결제완료)인 주문만 골라서 딕셔너리로 변환
+                paid_orders = [
+                    asdict(order) for order in self._orders.values()
+                    if order.status == OrderStatus.PAID
+                ]
+                # 변환한 데이터를 파일에 저장
+                json.dump(paid_orders, f, ensure_ascii=False, indent=2, cls=KioskEncoder)
+        except Exception as e:
+            print(f"파일 저장 중 오류가 발생했습니다: {e}")
 
     def add_item(
             self,
@@ -111,6 +135,9 @@ class KioskStore:
         order.items.append(order_item)
         return order
 
+    def get_order(self, order_id: int) -> Order | None:
+        return self._orders.get(order_id)
+
     def remove_item(self, order_id: int, line_index: int) -> Order:
         order = self._require_order(order_id)
         if order.status is not OrderStatus.OPEN:
@@ -138,12 +165,17 @@ class KioskStore:
             raise ValueError("Order is not open")
         if not order.items:
             raise ValueError("Order has no items")
-        if amount != order.total:
-            raise ValueError("Payment amount does not match total")
+
+        if amount < order.total:
+            raise ValueError("결제 금액이 부족합니다.")
 
         order.status = OrderStatus.PAID
         order.paid_at = utc_now()
         order.payment = Payment(method=method, amount=amount, paid_at=order.paid_at)
+
+        # 결제 성공 시 JSON 파일 저장 메서드 호출
+        self._save_orders_to_json()
+
         return order
 
     def _require_order(self, order_id: int) -> Order:
