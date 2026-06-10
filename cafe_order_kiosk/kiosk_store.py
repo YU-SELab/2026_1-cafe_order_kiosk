@@ -84,6 +84,40 @@ class KioskStore:
         order.items.append(order_item)
         return order
 
+    def add_items_bulk(self, order_id: int, items_data: list[dict]) -> Order:
+        """대량의 메뉴 아이템을 트랜잭션 방식으로 안전하게 일괄 추가합니다."""
+        order = self._require_order(order_id)
+        if order.status is not OrderStatus.OPEN:
+            raise ValueError("Order is not open")
+
+        # 1. Validation Phase (모든 데이터 사전 검증)
+        for idx, data in enumerate(items_data, start=1):
+            menu_id = data.get("menu_id")
+            quantity = data.get("quantity", 0)
+            
+            if quantity < 1:
+                raise ValueError(f"[{idx}번째 줄] 메뉴 ID {menu_id}: 수량은 1 이상이어야 합니다.")
+            
+            menu_item = self._menu.get(menu_id)
+            if menu_item is None:
+                raise ValueError(f"[{idx}번째 줄] 메뉴 ID {menu_id}: 메뉴를 찾을 수 없습니다.")
+            if not menu_item.is_available:
+                raise ValueError(f"[{idx}번째 줄] 메뉴 ID {menu_id}: 현재 주문 불가능한 메뉴입니다.")
+
+        # 2. Commit Phase (검증 통과 시 실제 추가)
+        for data in items_data:
+            menu_item = self._menu.get(data["menu_id"])
+            order_item = OrderItem(
+                menu_item_id=menu_item.id,
+                name=menu_item.name,
+                unit_price=menu_item.price,
+                quantity=data["quantity"],
+                options=data.get("options", []),
+            )
+            order.items.append(order_item)
+            
+        return order
+
     def remove_item(self, order_id: int, line_index: int) -> Order:
         order = self._require_order(order_id)
         if order.status is not OrderStatus.OPEN:
