@@ -5,7 +5,7 @@ from dataclasses import dataclass
 
 from cafe_order_kiosk.models import OrderStatus
 from cafe_order_kiosk.kiosk_store import KioskStore
-from cafe_order_kiosk.utils import format_money
+from cafe_order_kiosk.utils import calculate_estimated_prep_time, format_money
 
 
 @dataclass
@@ -143,7 +143,7 @@ def handle_order(store: KioskStore, state: CLIState, args: list[str]) -> None:
         if order is None:
             print("주문을 찾을 수 없습니다.")
             return
-        print_order(order)
+        print_order(order, store)
     elif action in {"취소", "cancel"}:
         if state.current_order_id is None:
             print("선택된 주문이 없습니다. 먼저 '주문 생성'을 사용하세요.")
@@ -211,7 +211,7 @@ def handle_pay(store: KioskStore, state: CLIState, args: list[str]) -> None:
     print(f"주문 #{order.id} 결제 완료 ({method}).")
 
 
-def print_order(order) -> None:
+def print_order(order, store: KioskStore) -> None:
     print(f"주문 #{order.id} ({format_status(order.status)})")
     if order.note:
         print(f"메모: {order.note}")
@@ -226,6 +226,9 @@ def print_order(order) -> None:
             f" - {format_money(item.line_total)}"
         )
     print(f"합계: {format_money(order.total)}")
+
+    estimated_minutes = calculate_estimated_prep_time(order, store)
+    print(f"예상 제조시간: {estimated_minutes}분")
 
 
 def parse_int_arg(args: list[str], name: str) -> int | None:
