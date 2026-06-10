@@ -53,6 +53,8 @@ class Order:
     canceled_at: datetime | None = None
     note: str | None = None
     payment: Payment | None = None
+    rating: int | None = None
+    feedback: str | None = None
 
     @property
     def total(self) -> int:
