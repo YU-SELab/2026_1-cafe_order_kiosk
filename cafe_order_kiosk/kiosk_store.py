@@ -124,3 +124,33 @@ class KioskStore:
         if order is None:
             raise ValueError("Order not found")
         return order
+
+    # 0610_판매 통계 기능 추가_sj
+    def get_sales_stats(self) -> dict:
+        paid_orders = [o for o in self._orders.values() if o.status == OrderStatus.PAID]
+
+        # 총 매출
+        total_sales = sum(o.total for o in paid_orders)
+
+        # 메뉴별 판매 수량
+        menu_sales: dict[str, int] = {}
+        for order in paid_orders:
+            for item in order.items:
+                menu_sales[item.name] = menu_sales.get(item.name, 0) + item.quantity
+
+        # 판매량 TOP3
+        top3 = sorted(menu_sales.items(), key=lambda x: x[1], reverse=True)[:3]
+
+        # 결제 수단별 건수
+        payment_methods: dict[str, int] = {}
+        for order in paid_orders:
+            if order.payment:
+                method = order.payment.method
+                payment_methods[method] = payment_methods.get(method, 0) + 1
+
+        return {
+            "total_orders": len(paid_orders),
+            "total_sales": total_sales,
+            "top_menus": top3,
+            "payment_methods": payment_methods,
+        }
