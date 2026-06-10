@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import json
+import os
 from collections.abc import Iterable
 
 from cafe_order_kiosk.models import MenuItem, Order, OrderItem, OrderStatus, Payment
@@ -17,6 +19,8 @@ DEFAULT_MENU: tuple[MenuItem, ...] = (
     MenuItem(id=9, name="Blueberry Muffin", price=3200, category="bakery"),
     MenuItem(id=10, name="Cheesecake", price=5200, category="dessert"),
 )
+
+ORDERS_FILE = "orders.json"
 
 
 class KioskStore:
@@ -117,7 +121,36 @@ class KioskStore:
         order.status = OrderStatus.PAID
         order.paid_at = utc_now()
         order.payment = Payment(method=method, amount=amount, paid_at=order.paid_at)
+        self._save_order_to_file(order)
         return order
+
+    def _save_order_to_file(self, order: Order) -> None:
+        records = []
+        if os.path.exists(ORDERS_FILE):
+            with open(ORDERS_FILE, "r", encoding="utf-8") as f:
+                records = json.load(f)
+
+        record = {
+            "order_id": order.id,
+            "note": order.note,
+            "items": [
+                {
+                    "name": item.name,
+                    "quantity": item.quantity,
+                    "unit_price": item.unit_price,
+                    "options": item.options,
+                    "line_total": item.line_total,
+                }
+                for item in order.items
+            ],
+            "total": order.total,
+            "payment_method": order.payment.method if order.payment else None,
+            "paid_at": order.paid_at.isoformat() if order.paid_at else None,
+        }
+        records.append(record)
+
+        with open(ORDERS_FILE, "w", encoding="utf-8") as f:
+            json.dump(records, f, ensure_ascii=False, indent=2)
 
     def _require_order(self, order_id: int) -> Order:
         order = self._orders.get(order_id)

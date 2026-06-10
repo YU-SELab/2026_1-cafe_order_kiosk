@@ -1,0 +1,18 @@
+[
+  {
+    "order_id": 1,
+    "note": null,
+    "items": [
+      {
+        "name": "Americano",
+        "quantity": 2,
+        "unit_price": 3500,
+        "options": [],
+        "line_total": 7000
+      }
+    ],
+    "total": 7000,
+    "payment_method": "카드",
+    "paid_at": "2026-06-10T09:44:13.242291+00:00"
+  }
+]
