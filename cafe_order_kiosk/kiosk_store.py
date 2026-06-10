@@ -24,6 +24,16 @@ class KioskStore:
         self._menu: dict[int, MenuItem] = {item.id: item for item in (menu_items or [])}
         self._orders: dict[int, Order] = {}
         self._next_order_id = 1
+        self.language = "EN"  
+        self.LANG_PACK = {
+            "EN": "Menu item is not available",
+            "NL": "Het menu is nu uitverkocht."
+        }
+    def set_language(self, lang: str) -> None:
+        if lang not in self.LANG_PACK:
+            raise ValueError("Unsupported language code")
+        self.language = lang
+        print(f"\n[System] Language changed to '{lang}'\n")
 
     @classmethod
     def with_default_menu(cls) -> KioskStore:
@@ -72,7 +82,8 @@ class KioskStore:
         if menu_item is None:
             raise ValueError("Menu item not found")
         if not menu_item.is_available:
-            raise ValueError("Menu item is not available")
+            error_msg = self.LANG_PACK.get(self.language, self.LANG_PACK["EN"])
+            raise ValueError(error_msg)
 
         order_item = OrderItem(
             menu_item_id=menu_item.id,
