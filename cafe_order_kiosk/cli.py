@@ -3,6 +3,7 @@ from __future__ import annotations
 import shlex
 from dataclasses import dataclass
 
+
 from cafe_order_kiosk.models import OrderStatus
 from cafe_order_kiosk.kiosk_store import KioskStore
 from cafe_order_kiosk.utils import format_money
@@ -208,7 +209,32 @@ def handle_pay(store: KioskStore, state: CLIState, args: list[str]) -> None:
         print(str(exc))
         return
 
-    print(f"주문 #{order.id} 결제 완료 ({method}).")
+    print_receipt(order)
+
+
+def print_receipt(order) -> None:
+    print()
+    print("====================================")
+    print("         카페 주문 영수증")
+    print("====================================")
+    print("------------------------------------")
+
+    for item in order.items:
+        options = f" ({', '.join(item.options)})" if item.options else ""
+        name_line = f"  {item.name}{options}"
+        qty_price = f"x{item.quantity}  {format_money(item.line_total)}"
+        if len(name_line) + len(qty_price) > 36:
+            print(name_line)
+            print(f"    {qty_price}")
+        else:
+            print(f"{name_line:<{36 - len(qty_price)}}{qty_price}")
+
+    print("====================================")
+    print(f"  합  계   {format_money(order.total)}")
+    print("====================================")
+    print("  감사합니다! 좋은 하루 되세요 ^_^ ")
+    print("====================================")
+    print()
 
 
 def print_order(order) -> None:
@@ -253,6 +279,7 @@ def parse_status(raw: str) -> OrderStatus | None:
     if status is None:
         print("잘못된 상태입니다. 진행중, 결제완료, 취소 중에서 선택하세요.")
     return status
+
 
 def format_status(status: OrderStatus) -> str:
     status_map = {
