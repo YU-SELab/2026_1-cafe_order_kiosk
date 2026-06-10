@@ -6,7 +6,6 @@ from enum import Enum
 
 from cafe_order_kiosk.utils import utc_now
 
-
 class OrderStatus(str, Enum):
     OPEN = "open"
     PAID = "paid"
@@ -22,6 +21,11 @@ class MenuItem:
     description: str | None = None
     is_available: bool = True
 
+@dataclass(frozen=True)
+class OptionItem:
+    id: int
+    name: str
+    price: int
 
 @dataclass
 class OrderItem:
@@ -29,12 +33,12 @@ class OrderItem:
     name: str
     unit_price: int
     quantity: int
-    options: list[str] = field(default_factory=list)
+    options: list[OptionItem] = field(default_factory=list)
 
     @property
     def line_total(self) -> int:
-        return self.unit_price * self.quantity
-
+        option_surcharge = sum(opt.price for opt in self.options)
+        return (self.unit_price + option_surcharge) * self.quantity
 
 @dataclass(frozen=True)
 class Payment:
