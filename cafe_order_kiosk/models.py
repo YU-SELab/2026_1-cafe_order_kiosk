@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from enum import Enum
 
-from cafe_order_kiosk.utils import utc_now
+from utils import utc_now
 
 
 class OrderStatus(str, Enum):
