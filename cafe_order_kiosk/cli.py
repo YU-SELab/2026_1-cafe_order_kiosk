@@ -209,6 +209,27 @@ def handle_pay(store: KioskStore, state: CLIState, args: list[str]) -> None:
         return
 
     print(f"주문 #{order.id} 결제 완료 ({method}).")
+    print_receipt(order, method, amount)
+
+
+def print_receipt(order, method: str, paid_amount: int) -> None:
+    print("\n================================")
+    print("           영 수 증            ")
+    print("================================")
+    print(f"주문번호: #{order.id}")
+    print(f"결제수단: {method}")
+    if order.note:
+        print(f"요청사항: {order.note}")
+    print("--------------------------------")
+    for item in order.items:
+        options = f" ({', '.join(item.options)})" if item.options else ""
+        print(f"{item.name}{options}")
+        print(f"  x{item.quantity:<10} {format_money(item.line_total):>15}")
+    print("--------------------------------")
+    print(f"합계금액: {format_money(order.total):>22}")
+    print(f"받은금액: {format_money(paid_amount):>22}")
+    print(f"거스름돈: {format_money(paid_amount - order.total):>22}")
+    print("================================\n")
 
 
 def print_order(order) -> None:
@@ -253,6 +274,7 @@ def parse_status(raw: str) -> OrderStatus | None:
     if status is None:
         print("잘못된 상태입니다. 진행중, 결제완료, 취소 중에서 선택하세요.")
     return status
+
 
 def format_status(status: OrderStatus) -> str:
     status_map = {
