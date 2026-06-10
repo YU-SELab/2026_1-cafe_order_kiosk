@@ -4,7 +4,7 @@ import shlex
 from dataclasses import dataclass
 
 from cafe_order_kiosk.models import OrderStatus
-from cafe_order_kiosk.kiosk_store import KioskStore
+from cafe_order_kiosk.kiosk_store import KioskStore, SIZE_PRICE_ADJUSTMENTS
 from cafe_order_kiosk.utils import format_money
 
 
@@ -56,7 +56,7 @@ def print_help() -> None:
     print("\t메뉴")
     print("\t주문 생성 [메모]")
     print("\t주문 선택 <주문_id>")
-    print("\t주문 추가 <메뉴_id> <수량> [옵션]")
+    print("\t주문 추가 <메뉴_id> <수량> [사이즈] [옵션]")
     print("\t주문 삭제 <라인번호>")
     print("\t주문 조회")
     print("\t주문 취소")
@@ -74,6 +74,10 @@ def handle_menu(store: KioskStore) -> None:
             f"\t{item.id}. {item.name} ({item.category}) - {format_money(item.price)}"
             f"{description}"
         )
+    print(
+        "음료 사이즈: regular(+0), large"
+        f"(+{format_money(SIZE_PRICE_ADJUSTMENTS['large'])})"
+    )
 
 
 def handle_order(store: KioskStore, state: CLIState, args: list[str]) -> None:
@@ -103,21 +107,28 @@ def handle_order(store: KioskStore, state: CLIState, args: list[str]) -> None:
             print("선택된 주문이 없습니다. 먼저 '주문 생성'을 사용하세요.")
             return
         if len(tail) < 2:
-            print("사용법: 주문 추가 <메뉴_id> <수량> [옵션]")
+            print("사용법: 주문 추가 <메뉴_id> <수량> [사이즈] [옵션]")
             return
         menu_id = parse_int_arg(tail[:1], "menu_id")
         quantity = parse_int_arg(tail[1:2], "qty")
         if menu_id is None or quantity is None:
             return
 
-        options_text = " ".join(tail[2:]).strip()
+        size, option_args = parse_size_and_options(tail[2:])
+        options_text = " ".join(option_args).strip()
         options = (
             [option.strip() for option in options_text.split(",") if option.strip()]
             if options_text
             else []
         )
         try:
-            store.add_item(state.current_order_id, menu_id, quantity, options)
+            store.add_item(
+                state.current_order_id,
+                menu_id,
+                quantity,
+                options=options,
+                size=size,
+            )
         except ValueError as exc:
             print(str(exc))
             return
@@ -237,6 +248,28 @@ def parse_int_arg(args: list[str], name: str) -> int | None:
     except ValueError:
         print(f"잘못된 값: {name}")
         return None
+
+
+def parse_size_and_options(args: list[str]) -> tuple[str | None, list[str]]:
+    if not args:
+        return None, []
+
+    size_aliases = {
+        "regular": "regular",
+        "reg": "regular",
+        "r": "regular",
+        "기본": "regular",
+        "레귤러": "regular",
+        "large": "large",
+        "lg": "large",
+        "l": "large",
+        "라지": "large",
+        "큰": "large",
+    }
+    normalized_size = size_aliases.get(args[0].lower())
+    if normalized_size is None:
+        return None, args
+    return normalized_size, args[1:]
 
 
 def parse_status(raw: str) -> OrderStatus | None:
