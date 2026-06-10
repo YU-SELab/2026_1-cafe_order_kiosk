@@ -11,7 +11,7 @@ from cafe_order_kiosk.utils import format_money
 @dataclass
 class CLIState:
     current_order_id: int | None = None
-
+    people_count: int = 0
 
 def run_cli() -> int:
     store = KioskStore.with_default_menu()
@@ -39,6 +39,8 @@ def run_cli() -> int:
             print_help()
         elif command in {"메뉴", "menu"}:
             handle_menu(store)
+        elif command in {"인원선택", "people"}:
+            handle_people(state, args)
         elif command in {"주문", "order"}:
             handle_order(store, state, args)
         elif command in {"주문목록", "orders"}:
@@ -54,6 +56,7 @@ def run_cli() -> int:
 def print_help() -> None:
     print("명령어:")
     print("\t메뉴")
+    print("\t인원선택 <인원수>")
     print("\t주문 생성 [메모]")
     print("\t주문 선택 <주문_id>")
     print("\t주문 추가 <메뉴_id> <수량> [옵션]")
@@ -179,6 +182,17 @@ def handle_orders(store: KioskStore, args: list[str]) -> None:
             f"  #{order.id} {format_status(order.status)} - {format_money(order.total)}"
         )
 
+def handle_people(state: CLIState, args: list[str]) -> None:
+    count = parse_int_arg(args, "people")
+    if count is None:
+        return
+
+    if count <= 0:
+        print("인원 수는 1명 이상이어야 합니다.")
+        return
+
+    state.people_count = count
+    print(f"인원 수: {count}명")
 
 def handle_pay(store: KioskStore, state: CLIState, args: list[str]) -> None:
     if state.current_order_id is None:
@@ -198,6 +212,13 @@ def handle_pay(store: KioskStore, state: CLIState, args: list[str]) -> None:
     order = store.get_order(state.current_order_id)
     if order is None:
         print("주문을 찾을 수 없습니다.")
+        return
+    total_quantity = 0
+    for item in order.items:
+        total_quantity += item.quantity
+
+    if total_quantity < state.people_count:
+        print("1인 1메뉴 주문해주세요.")
         return
     if amount is None:
         amount = order.total
