@@ -210,6 +210,26 @@ def handle_pay(store: KioskStore, state: CLIState, args: list[str]) -> None:
 
     print(f"주문 #{order.id} 결제 완료 ({method}).")
 
+    receipt_choice = input("영수증을 출력하시겠습니까? (Y/N): ").strip().upper()
+    if receipt_choice == "Y":
+        print("\n==========================================")
+        print("              [ 영 수 증 ]               ")
+        print("==========================================")
+        print(f" 주문 번호 : #{order.id}")
+        print(f" 결제 방식 : {method}")
+        print("------------------------------------------")
+        print(" [주문 상품 목록]")
+        for idx, item in enumerate(order.items, start=1):
+            options = f" [{', '.join(item.options)}]" if item.options else ""
+            print(f"  {idx}. {item.name}{options} x{item.quantity} -> {format_money(item.line_total)}")
+        print("------------------------------------------")
+        print(f" 결제 금액 : {format_money(amount)}")
+        print("==========================================")
+        print("       이용해 주셔서 감사합니다.          ")
+        print("==========================================\n")
+    else:
+        print("영수증을 발행하지 않았습니다.\n")
+
 
 def print_order(order) -> None:
     print(f"주문 #{order.id} ({format_status(order.status)})")
