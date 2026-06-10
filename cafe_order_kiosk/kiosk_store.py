@@ -111,7 +111,9 @@ class KioskStore:
             raise ValueError("Order is not open")
         if not order.items:
             raise ValueError("Order has no items")
-        if amount != order.total:
+        expected_amount = order.total - order.discount
+
+        if amount != expected_amount:
             raise ValueError("Payment amount does not match total")
 
         order.status = OrderStatus.PAID

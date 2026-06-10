@@ -11,6 +11,8 @@ from cafe_order_kiosk.utils import format_money
 @dataclass
 class CLIState:
     current_order_id: int | None = None
+    coupon_code: str | None = None
+    total_points: int = 0
 
 
 def run_cli() -> int:
@@ -45,6 +47,8 @@ def run_cli() -> int:
             handle_orders(store, args)
         elif command in {"결제", "pay"}:
             handle_pay(store, state, args)
+        elif command in {"쿠폰", "coupon"}:
+            handle_coupon(state, args)
         elif command in {"영수증", "receipt"}:
             handle_receipt(store, state)
         else:
@@ -182,6 +186,19 @@ def handle_orders(store: KioskStore, args: list[str]) -> None:
             f"  #{order.id} {format_status(order.status)} - {format_money(order.total)}"
         )
 
+def handle_coupon(state: CLIState, args: list[str]) -> None:
+
+    if not args:
+        print("사용법: 쿠폰 <쿠폰코드>")
+        return
+
+    coupon = args[0].upper()
+
+    if coupon == "CAFEYU1000":
+        state.coupon_code = coupon
+        print("CAFEYU1000 쿠폰이 적용되었습니다. (1000원 할인)")
+    else:
+        print("유효하지 않은 쿠폰입니다.")
 
 def handle_pay(store: KioskStore, state: CLIState, args: list[str]) -> None:
     if state.current_order_id is None:
@@ -204,14 +221,37 @@ def handle_pay(store: KioskStore, state: CLIState, args: list[str]) -> None:
         return
     if amount is None:
         amount = order.total
+    
+    discount = 0
+
+    if state.coupon_code == "CAFEYU1000":
+        discount = 1000
+
+    final_amount = max(0, amount - discount)
+
+    earned_points = int(final_amount * 0.05)
+
+    order.discount = discount
+    order.earned_points = earned_points
+
+    state.total_points += earned_points
 
     try:
-        store.pay_order(order.id, method, amount)
+        store.pay_order(order.id, method, final_amount)
     except ValueError as exc:
         print(str(exc))
         return
 
     print(f"주문 #{order.id} 결제 완료 ({method}).")
+
+    if discount > 0:
+        print(f"쿠폰 할인 : {format_money(discount)}")
+
+        print(f"최종 결제 금액 : {format_money(final_amount)}")
+        print(f"{earned_points}P 적립되었습니다.")
+        print(f"현재 포인트 : {state.total_points}P")
+
+        state.coupon_code = None
 
 def handle_receipt(store: KioskStore, state: CLIState) -> None:
 
@@ -291,6 +331,14 @@ def print_receipt(order) -> None:
 
     print(f"\n총 금액 : {format_money(order.total)}")
 
+    if order.discount > 0:
+        print(f"할인 금액 : {format_money(order.discount)}")
+
+        print(f"최종 결제 금액 : {format_money(order.total - order.discount)}")
+
+    if order.earned_points > 0:
+        print(f"적립 포인트 : {order.earned_points}P")
+    
     if order.payment:
         print(f"결제수단 : {order.payment.method}")
 
