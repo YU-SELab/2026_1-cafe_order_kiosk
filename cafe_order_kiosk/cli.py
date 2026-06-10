@@ -45,6 +45,8 @@ def run_cli() -> int:
             handle_orders(store, args)
         elif command in {"결제", "pay"}:
             handle_pay(store, state, args)
+        elif command in {"모두결제", "payall"} :
+            handle_pay_all(store, args)
         else:
             print("알 수 없는 명령입니다. '도움말'을 입력하세요.")
     print("종료합니다.")
@@ -62,6 +64,7 @@ def print_help() -> None:
     print("\t주문 취소")
     print("\t주문목록 목록 [진행중|결제완료|취소]")
     print("\t결제 <방법> [금액]")
+    print("\t모두결제 <방법>")
     print("\t도움말")
     print("\t종료")
 
@@ -210,6 +213,35 @@ def handle_pay(store: KioskStore, state: CLIState, args: list[str]) -> None:
 
     print(f"주문 #{order.id} 결제 완료 ({method}).")
 
+def handle_pay_all(store: KioskStore, args: list[str]) -> None:
+    if not args:
+        print("사용법: 모두결제 <방법>")
+        return
+
+    method = args[0]
+    
+    open_orders = store.list_orders(OrderStatus.OPEN)
+    
+    payable_orders = [order for order in open_orders if order.items]
+    
+    if not payable_orders:
+        print("결제할 수 있는 진행중인 주문이 없습니다. (메뉴가 담긴 주문이 필요합니다)")
+        return
+
+    total_amount = 0
+    success_count = 0
+
+    for order in payable_orders:
+        try:
+            store.pay_order(order.id, method, order.total)
+            total_amount += order.total
+            success_count += 1
+        except ValueError as exc:
+            print(f"주문 #{order.id} 결제 실패: {exc}")
+    
+    if success_count > 0:
+        print(f"총 {success_count}건의 주문 모두 결제가 완료되었습니다. "
+              f"(총 결제 금액: {format_money(total_amount)} / 결제수단: {method})")
 
 def print_order(order) -> None:
     print(f"주문 #{order.id} ({format_status(order.status)})")
