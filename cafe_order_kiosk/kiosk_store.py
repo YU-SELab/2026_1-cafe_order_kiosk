@@ -105,6 +105,21 @@ class KioskStore:
         order.canceled_at = utc_now()
         return order
 
+
+    def apply_coupon(self, order_id: int, coupon_code: str) -> Order:
+        order = self._require_order(order_id)
+        if order.status is not OrderStatus.OPEN:
+            raise ValueError("진행중인 주문에만 쿠폰을 적용할 수 있습니다.")
+        coupons = {
+            "HBD": 3000,
+            "SECRETCODE": 2000
+        }
+        normalized_code = coupon_code.upper()
+        if normalized_code not in coupons:
+            raise ValueError("유효하지 않은 쿠폰 코드입니다.")
+        order.discount_amount = coupons[normalized_code]
+        return order
+    
     def pay_order(self, order_id: int, method: str, amount: int) -> Order:
         order = self._require_order(order_id)
         if order.status is not OrderStatus.OPEN:

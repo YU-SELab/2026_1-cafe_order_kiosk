@@ -57,6 +57,7 @@ def print_help() -> None:
     print("\t주문 생성 [메모]")
     print("\t주문 선택 <주문_id>")
     print("\t주문 추가 <메뉴_id> <수량> [옵션]")
+    print("\t주문 할인 <쿠폰코드>")
     print("\t주문 삭제 <라인번호>")
     print("\t주문 조회")
     print("\t주문 취소")
@@ -122,6 +123,23 @@ def handle_order(store: KioskStore, state: CLIState, args: list[str]) -> None:
             print(str(exc))
             return
         print("항목이 추가되었습니다.")
+        
+    elif action in {"할인", "coupon"}:
+        if state.current_order_id is None:
+            print("선택된 주문이 없습니다. 먼저 '주문 생성'을 사용하세요.")
+            return
+        if not tail:
+            print("사용법: 주문 할인 <쿠폰코드>")
+            return
+            
+        coupon_code = tail[0]
+        try:
+            store.apply_coupon(state.current_order_id, coupon_code)
+        except ValueError as exc:
+            print(str(exc))
+            return
+        print(f"쿠폰 [{coupon_code}]이 성공적으로 적용되었습니다.")
+
     elif action in {"삭제", "remove"}:
         if state.current_order_id is None:
             print("선택된 주문이 없습니다. 먼저 '주문 생성'을 사용하세요.")
@@ -225,6 +243,9 @@ def print_order(order) -> None:
             f"  {idx}. {item.name}{options} x{item.quantity}"
             f" - {format_money(item.line_total)}"
         )
+    if order.discount_amount > 0:
+        print(f"할인 금액: -{format_money(order.discount_amount)}")
+        
     print(f"합계: {format_money(order.total)}")
 
 

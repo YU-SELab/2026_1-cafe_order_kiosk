@@ -53,7 +53,9 @@ class Order:
     canceled_at: datetime | None = None
     note: str | None = None
     payment: Payment | None = None
+    discount_amount: int = 0
 
     @property
     def total(self) -> int:
-        return sum(item.line_total for item in self.items)
+        base_total = sum(item.line_total for item in self.items)
+        return max(0, base_total - self.discount_amount)
