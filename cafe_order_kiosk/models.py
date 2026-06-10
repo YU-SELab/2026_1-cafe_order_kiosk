@@ -53,7 +53,9 @@ class Order:
     canceled_at: datetime | None = None
     note: str | None = None
     payment: Payment | None = None
+    discount: int | None = 0 # 할인 가격 저장
 
     @property
     def total(self) -> int:
-        return sum(item.line_total for item in self.items)
+        # 할인된 가격 반영
+        return max(sum(item.line_total for item in self.items) - max(self.discount,0), 0)

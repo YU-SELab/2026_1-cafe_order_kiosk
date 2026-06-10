@@ -1,7 +1,8 @@
 from __future__ import annotations
 
 import shlex
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+import math
 
 from cafe_order_kiosk.models import OrderStatus
 from cafe_order_kiosk.kiosk_store import KioskStore
@@ -11,6 +12,7 @@ from cafe_order_kiosk.utils import format_money
 @dataclass
 class CLIState:
     current_order_id: int | None = None
+    used_coupon: list[int] = field(default_factory=list) # 이미 사용한 쿠폰 저장
 
 
 def run_cli() -> int:
@@ -45,6 +47,8 @@ def run_cli() -> int:
             handle_orders(store, args)
         elif command in {"결제", "pay"}:
             handle_pay(store, state, args)
+        elif command in {"쿠폰", "coupon"}:
+            handle_coupon(store, state, args)
         else:
             print("알 수 없는 명령입니다. '도움말'을 입력하세요.")
     print("종료합니다.")
@@ -62,6 +66,7 @@ def print_help() -> None:
     print("\t주문 취소")
     print("\t주문목록 목록 [진행중|결제완료|취소]")
     print("\t결제 <방법> [금액]")
+    print("\t쿠폰 <쿠폰 번호>\n\t * 쿠폰 번호는 4자리씩 띄어 써야 합니다.")
     print("\t도움말")
     print("\t종료")
 
@@ -180,6 +185,45 @@ def handle_orders(store: KioskStore, args: list[str]) -> None:
         )
 
 
+# 쿠폰 입력
+def handle_coupon(store:KioskStore, state: CLIState, args: list[str]) -> None:
+    if not args:
+        print("주문 명령어: 쿠폰 <쿠폰 번호>\n * 쿠폰 번호는 4자리씩 띄어 써야 합니다.")
+        return
+    elif(len(args) != 3):
+        print("쿠폰 번호를 잘못 입력하셨습니다.")
+        return
+    order = store.get_order(state.current_order_id)
+    if order is None:
+            print("먼저 주문을 선택하셔야 합니다.")
+            return
+    
+    number = int(args[0])*100000000 + int(args[1])*10000 + int(args[2])
+
+    if number in state.used_coupon:
+        print("이미 사용한 쿠폰입니다.")
+        return
+    
+    coupon_number = math.floor(number/10000)
+    checksum = number - coupon_number*10000
+    #print(number)
+    #print(coupon_number)
+    #print(checksum)
+
+    X = [5555, 11111, 22222, 55555]
+    for i in X:
+        random_number = coupon_number - i
+        if checksum/87 == sum(map(int, str(random_number))):
+            discount_price = i%10*1000*(10 if i>5555 else 1)
+            print("쿠폰이 입력되었습니다.")
+            print(f"적용된 할인 가격: {discount_price}")
+            state.used_coupon.append(number)
+            store.apply_discount(order.id, discount_price)
+            return
+    
+    print("잘못된 쿠폰 번호입니다.")
+
+
 def handle_pay(store: KioskStore, state: CLIState, args: list[str]) -> None:
     if state.current_order_id is None:
         print("선택된 주문이 없습니다. 먼저 '주문 생성'을 사용하세요.")
@@ -225,6 +269,9 @@ def print_order(order) -> None:
             f"  {idx}. {item.name}{options} x{item.quantity}"
             f" - {format_money(item.line_total)}"
         )
+    # 할인된 가격 표시
+    print(f"총 할인 가격: {order.discount}")
+
     print(f"합계: {format_money(order.total)}")
 
 

@@ -119,6 +119,11 @@ class KioskStore:
         order.payment = Payment(method=method, amount=amount, paid_at=order.paid_at)
         return order
 
+    def apply_discount(self, order_id: int, order_discount: int) -> Order:
+        order = self._require_order(order_id)
+        order.discount += order_discount
+        return
+
     def _require_order(self, order_id: int) -> Order:
         order = self._orders.get(order_id)
         if order is None:
