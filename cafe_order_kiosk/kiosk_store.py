@@ -94,7 +94,8 @@ class KioskStore:
         order.items.pop(line_index - 1)
         return order
 
-    def cancel_order(self, order_id: int) -> Order:
+    def cancel_order(self, order_id: int, reason: str | None = None) -> Order:
+        """주문을 취소 상태로 변경하고 선택적으로 취소 사유를 기록합니다."""
         order = self._require_order(order_id)
         if order.status is OrderStatus.CANCELED:
             return order
@@ -103,6 +104,10 @@ class KioskStore:
 
         order.status = OrderStatus.CANCELED
         order.canceled_at = utc_now()
+
+        # 취소 사유가 입력된 경우 공백을 정리한 뒤 주문에 저장합니다.
+        cleaned_reason = reason.strip() if reason else None
+        order.cancel_reason = cleaned_reason or None
         return order
 
     def pay_order(self, order_id: int, method: str, amount: int) -> Order:

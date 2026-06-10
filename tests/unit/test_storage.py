@@ -63,3 +63,24 @@ def test_cancel_paid_order_is_error() -> None:
 
     with pytest.raises(ValueError, match="Paid order cannot be canceled"):
         store.cancel_order(order.id)
+
+def test_cancel_order_records_cancel_reason():
+    store = KioskStore.with_default_menu()
+    order = store.create_order()
+
+    store.add_item(order.id, 1, 1)
+    canceled_order = store.cancel_order(order.id, "고객 변심")
+
+    assert canceled_order.status is OrderStatus.CANCELED
+    assert canceled_order.cancel_reason == "고객 변심"
+    assert canceled_order.canceled_at is not None
+
+
+def test_cancel_order_strips_blank_cancel_reason():
+    store = KioskStore.with_default_menu()
+    order = store.create_order()
+
+    canceled_order = store.cancel_order(order.id, "   ")
+
+    assert canceled_order.status is OrderStatus.CANCELED
+    assert canceled_order.cancel_reason is None

@@ -148,14 +148,17 @@ def handle_order(store: KioskStore, state: CLIState, args: list[str]) -> None:
         if state.current_order_id is None:
             print("선택된 주문이 없습니다. 먼저 '주문 생성'을 사용하세요.")
             return
+        cancel_reason = " ".join(tail[1:]).strip() or None
         try:
-            order = store.cancel_order(state.current_order_id)
+            order = store.cancel_order(state.current_order_id, cancel_reason)
         except ValueError as exc:
             print(str(exc))
             return
-        print(f"주문 #{order.id}가 취소되었습니다.")
-    else:
-        print("알 수 없는 주문 명령어입니다.")
+
+        if order.cancel_reason:
+            print(f"주문 #{order.id}가 취소되었습니다. 사유: {order.cancel_reason}")
+        else:
+            print(f"주문 #{order.id}가 취소되었습니다.")
 
 
 def handle_orders(store: KioskStore, args: list[str]) -> None:
@@ -215,6 +218,8 @@ def print_order(order) -> None:
     print(f"주문 #{order.id} ({format_status(order.status)})")
     if order.note:
         print(f"메모: {order.note}")
+    if order.cancel_reason:
+        print(f"취소 사유: {order.cancel_reason}")
     if not order.items:
         print("  (비어 있음)")
         return

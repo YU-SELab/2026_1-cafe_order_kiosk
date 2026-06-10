@@ -51,6 +51,7 @@ class Order:
     created_at: datetime = field(default_factory=utc_now)
     paid_at: datetime | None = None
     canceled_at: datetime | None = None
+    cancel_reason: str | None = None
     note: str | None = None
     payment: Payment | None = None
 
