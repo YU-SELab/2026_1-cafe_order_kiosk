@@ -24,6 +24,7 @@ class KioskStore:
         self._menu: dict[int, MenuItem] = {item.id: item for item in (menu_items or [])}
         self._orders: dict[int, Order] = {}
         self._next_order_id = 1
+        self._points: dict[str, int] = {}
 
     @classmethod
     def with_default_menu(cls) -> KioskStore:
@@ -124,3 +125,15 @@ class KioskStore:
         if order is None:
             raise ValueError("Order not found")
         return order
+    def accumulate_points(self, order_id: int, phone_number: str) -> int:
+        order = self._require_order(order_id)
+        if order.status is not OrderStatus.PAID:
+            raise ValueError("Only paid orders can accumulate points")
+            
+        earned_points = int(order.total * 0.05)
+        self._points[phone_number] = self._points.get(phone_number, 0) + earned_points
+        
+        print(f"\n[System] Points accumulated for {phone_number}")
+        print(f"Earned: {earned_points} P")
+        print(f"Total Points: {self._points[phone_number]} P\n")
+        return earned_points
