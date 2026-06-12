@@ -11,6 +11,7 @@ from cafe_order_kiosk.utils import format_money
 @dataclass
 class CLIState:
     current_order_id: int | None = None
+    waiting_number: int = 1
 
 
 def run_cli() -> int:
@@ -209,6 +210,15 @@ def handle_pay(store: KioskStore, state: CLIState, args: list[str]) -> None:
         return
 
     print(f"주문 #{order.id} 결제 완료 ({method}).")
+    print_waiting_number(state)
+
+
+def print_waiting_number(state: CLIState) -> None:
+    print("=" * 30)
+    print(f"  대기 번호: {state.waiting_number:03d}번")
+    print("  음료 준비되면 번호를 불러드립니다.")
+    print("=" * 30)
+    state.waiting_number += 1
 
 
 def print_order(order) -> None:
@@ -253,6 +263,7 @@ def parse_status(raw: str) -> OrderStatus | None:
     if status is None:
         print("잘못된 상태입니다. 진행중, 결제완료, 취소 중에서 선택하세요.")
     return status
+
 
 def format_status(status: OrderStatus) -> str:
     status_map = {
